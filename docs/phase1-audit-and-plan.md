@@ -3,7 +3,7 @@
 Date: 2026-12-22  
 Workspace: `/home/jrmint/.t3/projects/r9700-fitq2`  
 Upstream refs cloned (read-only): `/home/jrmint/.local/src/fitq2-refs/{GPTQModel,fitq,saber-engine}`  
-GitHub fork created: `https://github.com/jraw95/exllamav3` (forked from `Scorpoon/exllamav3`, includes `rocm-own`)  
+GitHub fork target: `https://github.com/jraw95/exllamav3` (forked from official `turboderp-org/exllamav3`, `dev` branch)  
 GPU usage during Phase 1: **None** (CPU/code audit only; `/tmp/r9700-gpu-serial.lock` untouched).
 
 ---
@@ -62,15 +62,15 @@ Unrotation: `W = diag(s_out) H_{rot_out} W~ H_{rot_in} diag(s_in)`.
 
 ## 2. Runtime Integration Surface Audit
 
-| Criterion | `Scorpoon/exllamav3` (`rocm-own` -> `jraw95/exllamav3`) *(recommended)* | `GGZ14/saber-engine` |
+| Criterion | `turboderp-org/exllamav3` (`dev` -> `jraw95/exllamav3`) *(recommended)* | `GGZ14/saber-engine` |
 |---|---|---|
 | Target models | **NemoChonk-Nano-95B + MTP, Muse Glimmer 1.5, Qwen4, D-Flash 2**, + 50+ archs | Only `qwen4_moe`, `qwen3_5` 27B, `inkling2_loop` (no NemoChonk, no Muse Glimmer) |
-| Single-R9700 fit | Native TP=1 ROCm/HIP build already proven on this host (`/home/jrmint/.local/opt/exllamav3-nemochonk`) | Qwen4 MoE native FitQ path is TP=2-first (`docs/FITQ-GUIDE.md`) |
+| Single-R9700 fit | Native TP=1 ROCm/HIP build already proven on this host's ROCm SDK (`gfx1201`) | Qwen4 MoE native FitQ path is TP=2-first (`docs/FITQ-GUIDE.md`) |
 | Existing `gfx1201` Int8 WMMA | **`exllamav3_ext/rocm/igemm_had_rocm.cu`** already has `v_wmma_i32_16x16x16_iu8_w32_gfx12` + fused 128-pt output Hadamard + `svh` epilogue; `exl3_gemv_int8_kernel_hip.cuh` + `exl3_moe_coop_dp4a.cu` have cooperative Int8 decode | **`crates/saber-kernels/hip/tqdmix.hip`** + `flashnext_trunk8i_s128.hip` have production `gfx1201` FitQ 1.0 fused unpack + unsigned×signed `wmma_i32_16x16x16_iu8` + exact `256*acc - c256*sa` epilogue |
 | Container & tile alignment | `SafetensorsCollection` already reads sharded `safetensors`; FitQ 2.0 `input_major` `[K/16, N/16, W]` matches EXL3 tile order with zero transpose | Reads monolithic FitQ 1.0 `.fitq` (`[N/16, K/16, W]`, `fp16` `s_row`, `t2..t6`); would need new manifest/safetensors reader + tile-order rewrite |
 | Trade-off | Requires writing FitQ 2.0 loader + HIP decode/WMMA kernels in C++/HIP + Python (`LinearFITQ2` + MoE path) | Fastest reference for Qwen4 FitQ 1.0, but cannot run NemoChonk or Muse Glimmer without porting entire model architectures to Rust |
 
-**Recommendation:** Build **first on `jraw95/exllamav3`** (branched off `rocm-own` in `~/.local/src/exllamav3-fitq2`), directly adapting `saber-engine`'s proven `gfx1201` RDNA4 ISA idioms (`__builtin_amdgcn_raw_buffer_load_b32`, `__builtin_amdgcn_alignbit`, analytic lane plans, and unsigned×signed `v_wmma_i32_16x16x16_iu8_w32_gfx12`) into `exllamav3_ext/rocm/`.
+**Recommendation:** Build **first on `jraw95/exllamav3`** (branched off official `turboderp-org/exllamav3` `dev` in `~/.local/src/exllamav3-fitq2`), directly adapting `saber-engine`'s proven `gfx1201` RDNA4 ISA idioms (`__builtin_amdgcn_raw_buffer_load_b32`, `__builtin_amdgcn_alignbit`, analytic lane plans, and unsigned×signed `v_wmma_i32_16x16x16_iu8_w32_gfx12`) into `exllamav3_ext/rocm/`.
 
 ### Verified Integration Seams in `exllamav3`
 - `loader/safetensors.py`: extend `SafetensorsCollection` (or add `Fitq2ManifestAdapter`) to detect `fitq_manifest.json` (`format=="FITQ"`, `version==2`), verify `meta.signature`/`weights_sha256`, resolve shared `sign_in` (`L<l>.in.<stack>.k<K>.signs`) -> unpacked `fp16` `±1` vectors (or keep packed `u32` bits for register-level sign flips), and expose per-tensor FitQ 2.0 records (`streams`/`u8`, `s_row`, `out_signs`, `code`, `unit`, `rot_in`, `rot_out`).
@@ -83,7 +83,7 @@ Unrotation: `W = diag(s_out) H_{rot_out} W~ H_{rot_in} diag(s_in)`.
 ## 3. Staged Implementation Plan
 
 ### Stage A — Bit-Exact CPU & HIP FitQ 2.0 Decoder + Golden Vector Suite (Zero-GPU Prep First)
-1. Clone `https://github.com/jraw95/exllamav3` into `/home/jrmint/.local/src/exllamav3-fitq2`, branch `fitq2-rocm` off `rocm-own`.
+1. Clone `https://github.com/jraw95/exllamav3` (forked from `turboderp-org/exllamav3`) into `/home/jrmint/.local/src/exllamav3-fitq2`, branch `fitq2/stage-a-decoder` off `dev`.
 2. Implement standalone C++17 / HIP header `fitq2_decode.cuh` covering **all 16 codes** (`fq0p5..fq6` + `plain8`), planar coarse/fine bit extraction, and exact left-to-right FP32 value arithmetic (`((float(q) - centre) * unit) * s_row[n]`).
 3. Write a CPU + PyTorch test harness in `r9700-fitq2/tests/` (and in the fork) verifying **bit-exact parity (0 ULP on `q`, 0 ULP on rotated FP32 `W~`)** against:
    - All 9 JSON golden files in `GPTQModel/tests/data/fitq/*.json` (`fq2..fq6`, `plain8`).

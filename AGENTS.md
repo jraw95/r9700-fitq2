@@ -11,7 +11,7 @@ Implement native **FitQ 2.0 (`FITQ2`)** inference (and optional ROCm Wave32 enco
 ## Key upstream references
 - **FitQ 2.0 spec & reference encoder/decoder (`2.0-dev`):** `tpurtell/GPTQModel` (`docs/exl3-fitq-layout.md`, `gptqmodel/exllamav3/modules/quant/exl3_lib/fitq2.py`, `fitq.py`, `codebooks/fitq.py`, `tests/data/fitq/*.json` golden vectors).
 - **FitQ 1.0 spec & ROCm Wave32 converter:** `Morrowmake/fitq` (`FORMAT.md`, `v1.0.4+` RDNA4 converter).
-- **Primary target runtime (fastest path to NemoChonk + general models):** `Scorpoon/exllamav3` (`rocm-own` branch, forked to `jraw95/exllamav3`; local read-only reference in `/home/jrmint/.local/opt/exllamav3-nemochonk` — dev clone in `/home/jrmint/.local/src/exllamav3-fitq2`).
+- **Primary target runtime (fastest path to NemoChonk + general models):** `turboderp-org/exllamav3` (`dev` branch, forked to `jraw95/exllamav3`; dev clone in `/home/jrmint/.local/src/exllamav3-fitq2`).
 - **Secondary target / RDNA4 Int8 WMMA kernel reference:** `GGZ14/saber-engine` (`crates/saber-kernels/hip/`, `crates/saber-mem/src/fitq.rs`, `docs/FITQ-PROFILE.md`).
 - **Test FitQ 2.0 checkpoints on Hugging Face:** `wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-{4bpw,3bpw,K3.5,1.5bpw,K1.25,0.75bpw,K0.5}`, `wrldsuksgo2mars/Muse-Glimmer-1.5-30B-FITQ2-K6`.
 
