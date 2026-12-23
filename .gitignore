@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+receipts/*/server.log
+receipts/*/debug-*.json
+receipts/*/receipt-*.json
+receipts/*/summary.json
