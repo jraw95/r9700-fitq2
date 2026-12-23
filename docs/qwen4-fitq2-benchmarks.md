@@ -4,7 +4,8 @@ Date: 2026-12-23
 Hardware: AMD Radeon AI PRO R9700 (`gfx1201`, 29.86 GiB VRAM), `mint-k12` (30.1 GiB RAM, no swap)
 Measured R9700 hardware roofs: **551 GB/s** VRAM read, **335 Int8 TOPS** (`v_wmma_i32_16x16x16_iu8`), **3.2 us** min dependent launch
 Checkpoint: `wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw` (41.49 GB across 11 shards; 20.48 GB PLE n-gram tables streamed from NVMe)
-Runtime: `jraw95/exllamav3` branch `fitq2/stage-d-perf` (stacked on `fitq2/stage-c-qwen4`), `EXL3_EXPANDABLE_SEGMENTS=0`, `EXL3_GRAPHS=0`, `EXL3_FITQ2_STRICT_INT8=1`
+Runtime: `jraw95/exllamav3` branch `fitq2/stage-e-dflash2` (PR #5 stacked on merged `fitq2/stage-c-qwen4` / Stage D), `EXL3_EXPANDABLE_SEGMENTS=0`, `EXL3_GRAPHS=0`, `EXL3_FITQ2_STRICT_INT8=1`
+Draft model (Stage E): `incoai/Qwen4-35B-A3B-DFlash2` (`num_draft_tokens=7`, `hybrid_draft_tokens=15`, `sparse_draft_head=8192`)
 
 ## Decision & Roofline Framing
 
@@ -75,6 +76,43 @@ All 14 compiled FitQ 2.0 matrix kernels pass `python3 scripts/check_int8_wmma.py
 - `fitq2_gemv_kernel<1..4>`: 256 / 32 / 48 / 64 `wmma_iu8`, 0 `wmma_f16`, 0 spills
 - `fitq2_moe_decode_wmma_kernel<DualProj, OutHalf>` (3 variants): 16 `wmma_iu8` each, 0 `wmma_f16`, 0 spills
 - `fitq2_moe_grouped_wmma_kernel<DualProj, IndirectIn, OutHalf, AllowSplit>` (6 variants): 64 (`AllowSplit=true`) / 32 (`AllowSplit=false`) `wmma_iu8`, 0 `wmma_f16`, 0 spills
+
+## Stage E: DFlash2 Speculative Verify & Batched Decode (`fitq2/stage-e-dflash2`, PR #5)
+
+Stage E targeted the two remaining gaps keeping Qwen4-35B-A3B below `300+ tok/s` single-stream and limiting batched scaling: ungrouped token-major MoE verify loops across 256 experts (`M=2..16`), missing `LinearFITQ2.reconstruct_columns` for `SparseHead`, and slow non-FitQ2 Qwen4 verify ops (`GatedResidual`, skinny-M FP16/FP32 draft and `PLELayer` GEMMs, `GatedDeltaNet` conv/view copies, and `PLELayer` history replay).
+
+- **Structural ISA gate (`check_int8_wmma.py`):** `17/17` compiled FitQ 2.0 matrix kernels emit native `v_wmma_i32_16x16x16_iu8`, `0` `wmma_f16`, `0` VGPR spills (`fitq2_moe_verify_wmma_kernel`: `72` `wmma_iu8`, `0` spills); `6/6` new `gr_*wmma_rocm` and `hgemm_skinny_wmma` kernels emit native `wmma_f16`, `0` spills.
+- **Test & accuracy gate:** `365/365` tests passed (`54/54` CPU `nogpu`, `27/27` GPU `test_fitq2_decode.py`, `284/284` GPU `test_fitq2_wmma.py`). Zero `a16` fallbacks across `10,326,200` runtime dispatches (`EXL3_FITQ2_STRICT_INT8=1`). Verify (`seqlen=8`, 32 tok) KL vs exact `A16` is **`0.00014` median** (`0.00063` mean, `0.00608` max) with **`100.00%` top-1 agreement**.
+- **Hardware floor analysis (`seqlen=8` verify on ECC-on R9700, `551 GB/s` roof):** Active streamed bytes per verify step total `4.342 GB` (`2.224 GB` MoE across ~34.4 unique routed + 1 shared expert/layer, `0.653 GB` GatedResidual, `0.822 GB` GDN, `0.220 GB` Attention, `0.381 GB` `lm_head`, `0.042 GB` PLE + `0.32 ms` NVMe) = `7.88 ms` VRAM floor + `~2.24 ms` dependent launch floor (~700 launches) + `~1.5 ms` GDN scan/FlashAttn/PLE/Python = `~12.1 ms` verify floor + `~1.9 ms` DFlash2 draft floor = `~14.0 ms/rd` hard floor. Stage E achieves `19.48 ms/rd` (`~72%` of hard full-stack floor, `223 GB/s` end-to-end effective bandwidth across `verify8`, `40.5%` of raw `551 GB/s` VRAM roof).
+
+### Stage E DFlash2 Single-Stream Results (`19.48 GiB` VRAM, `10.00 GiB` free, 512 gen tok)
+
+| Prompt suite | Static `7/15` decode tok/s (wall) | Static tok/rd | Static ms/rd | Static accept | Dynamic draft tok/s (ms/rd) |
+|---|---:|---:|---:|---:|---:|
+| `copy_edit_nothink` | **353.18 tok/s** (329.14) | 7.42 | 20.97 | 72.5% | **358.59 tok/s** (20.65) |
+| `code_nothink` | **240.64 tok/s** (230.36) | 4.70 | 19.48 | 52.8% | 151.92 tok/s (30.03) |
+| `code_think` (`<think>\n`) | **183.08 tok/s** (177.18) | 3.66 | 19.94 | 38.0% | **195.81 tok/s** (19.05) |
+| `reasoning_think` (`<think>\n`) | **150.57 tok/s** (146.97) | 3.03 | 20.08 | 29.0% | 140.50 tok/s (21.15) |
+| Base decode (no draft, 128 tok) | **82.10-83.32 tok/s** | 1.00 | 12.00-12.18 | — | — |
+
+Static `num_draft_tokens=7, hybrid_draft_tokens=15` is recommended over `--dynamic-draft` because dynamic drafting adds per-round host syncs and variable `seqlen` stalls that regress `code_nothink` (`151.92` vs `240.64 tok/s`) and `reasoning_think` (`140.50` vs `150.57 tok/s`).
+
+### Stage D -> Stage E Batched Decode Scaling (`EXL3_FITQ2_A16_MIN_BITS=5`)
+
+| Batch size | Stage D agg tok/s | Stage E (static run) | Stage E (dynamic run) | Speedup vs Stage D |
+|---|---:|---:|---:|---:|
+| `bsz=4` | 233.3 tok/s (58.3/user) | **296.0 tok/s** (13.52 ms, 73.99/user) | **307.4 tok/s** (13.01 ms, 76.85/user) | **1.27-1.32x** |
+| `bsz=8` | 341.8 tok/s (42.7/user) | **519.9 tok/s** (15.39 ms, 64.99/user) | **535.8 tok/s** (14.93 ms, 66.98/user) | **1.52-1.57x** |
+| `bsz=16` | 371.2 tok/s (23.2/user) | **919.9 tok/s** (17.39 ms, 57.50/user) | **934.8 tok/s** (17.12 ms, 58.42/user) | **2.48-2.52x** |
+
+### Cross-Engine R9700 Qwen4-35B-A3B Leaderboard (ECC-on, 551 GB/s roof)
+
+| Engine & quantization | VRAM | `copy_edit` | `code_nothink` | `code_think` | `reasoning` | `prefill 2048` | `bsz=16` batched |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **FitQ 2.0 4bpw + DFlash2 (ours, Stage E)** | **19.48 GiB** | **353.2 tok/s** | **240.6 tok/s** | **183.1 tok/s** | **150.6 tok/s** | **7,081 tok/s** | **919.9 tok/s** |
+| RedShift 6bpw Turbo + DFlash2 | 28.2 GiB | — | 224.2 tok/s | 173.0 tok/s | 140.9 tok/s | 4,053 tok/s | — |
+| Patched `llama.cpp` Vulkan `UD-Q3_K_XL` + DFlash2 | 19.0-24.3 GiB | — | 197.0 tok/s | 145.2 tok/s | — | 2,726-2,972 tok/s | — |
+| `EXL3-HIP` 3bpw C++20 + MTP | 14.8 GiB | — | 175.9 tok/s | 164.1 tok/s | 139.3 tok/s | — | — |
 
 ## Key Bug Found & Fixed During Stage C Qualification
 
