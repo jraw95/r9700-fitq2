@@ -1,0 +1,81 @@
+# Qwen4-35B-A3B-FITQ2-4bpw End-to-End R9700 Benchmarks
+
+Date: 2026-12-23
+Hardware: AMD Radeon AI PRO R9700 (`gfx1201`, 29.86 GiB VRAM), `mint-k12` (30.1 GiB RAM, no swap)
+Measured R9700 hardware roofs: **551 GB/s** VRAM read, **335 Int8 TOPS** (`v_wmma_i32_16x16x16_iu8`), **3.2 us** min dependent launch
+Checkpoint: `wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw` (41.49 GB across 11 shards; 20.48 GB PLE n-gram tables streamed from NVMe)
+Runtime: `jraw95/exllamav3` branch `fitq2/stage-d-perf` (stacked on `fitq2/stage-c-qwen4`), `EXL3_EXPANDABLE_SEGMENTS=0`, `EXL3_GRAPHS=0`, `EXL3_FITQ2_STRICT_INT8=1`
+
+## Decision & Roofline Framing
+
+Stage C proved bit-exact loading and strict Int8 WMMA execution on a real 35B MoE checkpoint (`30,981` FitQ 2.0 matrices across `fq6`, `fq4p5`, and `fq3p5`), but host syncs and Python per-expert dispatch capped decode at `32.6 tok/s` and 2,048-token prefill at `2,013 tok/s`.
+
+Stage D replaces those bottlenecks with zero-host-sync device-routed MoE kernels (`fitq2_moe_decode` with fused shared-expert dual-rotation + sigmoid gate, and `fitq2_moe_prefill` with 64-row grouped WMMA tiles and an 8-bit `AllowSplit=false` specialization), pre-compiled `Fitq2GemvPlan` dense decode plans targeting all 64 CUs, fused GDN `gdn_ba_gemv`, and 4-way fused attention/QSA projection with single-launch `_qsa_prep_kernel`.
+
+- **Quality & strict Int8 gate:** Passed across all 327 GPU+CPU tests and 56 CPU-only tests. All 14 compiled FitQ 2.0 matrix kernels pass `check_int8_wmma.py --pattern "fitq2_.*(gemv|igemm|wmma)" --require-wmma-iu8 --forbid-spills` with zero `wmma_f16` fallbacks and zero VGPR spills. Zero `a16` dispatches across 161,465 runtime dispatches during generation. Decode median KL vs exact `A16` is `0.00424` (`90.62%` top-1 at `A16_MIN_BITS=5`) and `0.00567` (`93.75%` top-1, max KL `0.0378` at `A16_MIN_BITS=4`); 128-token prefill median KL is `0.00903` (`92.97%` top-1).
+- **Remaining decode limiter (exact GPU budget at 12.01-12.29 ms/tok):**
+  - Upstream non-FitQ2 Qwen4 kernels (`ext.gr_mix` 81 sites ~2.2 ms, `ext.routing_std` 40 layers ~0.85 ms, GDN conv/delta/norm/ba ~1.47 ms, Attention QSA/flash/rope ~0.78 ms, `PLELayer` 0.35 ms, norms ~0.35 ms) account for **~6.0 ms/tok** (50% of wall time).
+  - All `30,981` FitQ 2.0 projections (`2.048 GB` active weights/tok, theoretical VRAM floor `3.72 ms`) execute in **~6.0 ms/tok** = **342 GB/s (62% of the 551 GB/s R9700 VRAM roof)**, with `lm_head` (`248320x2048 fq6`, `381.4 MB`) reaching **522 GB/s (94.7% of roof)**.
+  - A whole-body HIP `CUDAGraph` test across Qwen4's 41 pure-GPU modules (`layers.1..39`, `hyper_connection_mixer`, `lm_head`) measured `11.49 ms/tok` (`87.02 tok/s`) vs `12.01 ms/tok` (`83.24 tok/s`) eager, proving host Python dispatch is only `0.52 ms/tok` (4.3%) and eager execution is already 95.7% GPU-bound.
+- **Remaining prefill limiter (2,048 tokens):** At 2,048 tokens across 256 experts (`top_k=8`), average load is 64 rows/expert (`256 FLOPs/byte` vs the R9700's `608 FLOPs/byte` Int8 ridge point), so almost all 17.68 GB of model weights stream from VRAM (`32.1 ms` bandwidth floor).
+
+## Model Footprint & Weight Census
+
+| Metric | Value |
+|---|---:|
+| Cold/warm load time | 15.51 s |
+| VRAM allocated / reserved / free | 18.68 / 18.92 / 10.36 GiB |
+| Host RAM available after load | 16.30 GiB |
+| FitQ 2.0 `fq6` (core + `lm_head`) | 261 tensors (1.449 GB) |
+| FitQ 2.0 `fq3p5` (routed experts) | 15,360 tensors (7.091 GB) |
+| FitQ 2.0 `fq4p5` (routed experts) | 15,360 tensors (9.145 GB) |
+| Exact BF16/FP16 tensors on GPU | 142 tensors (0.092 GB) |
+| PLE n-gram tables (FP8 E4M3 + `weight_scale=0.0051`) | 20.48 GB streamed from NVMe |
+| Active weight bytes per token | 2.048 GB |
+| Active FLOPs per token | 5.959 GFLOPs |
+
+## Stage C -> Stage D Progression (Strict Int8 WMMA, Eager `EXL3_GRAPHS=0`)
+
+| Workload | Stage C | Stage D v1 (MoE kernels) | Stage D v2 (+GemvPlan/GDN/QSA) | Stage D v3 (+Fused Shared+MoE) | Speedup vs C | % of R9700 roof |
+|---|---:|---:|---:|---:|---:|---:|
+| Decode `bsz=1`, `A16_MIN_BITS=5` | 32.02 tok/s (31.23 ms) | 65.21 tok/s (15.34 ms) | 77.74 tok/s (12.86 ms) | **81.37 tok/s** (12.29 ms, p95 12.63 ms) | **2.54x** | **30.2%** of 551 GB/s (e2e) / ~62% FitQ2-only |
+| Decode `bsz=1`, `A16_MIN_BITS=4` | 32.62 tok/s (30.65 ms) | 66.88 tok/s (14.95 ms) | 78.60 tok/s (12.72 ms) | **80.08 tok/s** (12.49 ms, p95 14.65 ms) | **2.45x** | **29.8%** of 551 GB/s (e2e) |
+| Batched decode `bsz=4` (`A16=4`) | — | — | 177.6 agg tok/s | **233.3 agg tok/s** (17.15 ms, 58.3/user) | — | — |
+| Batched decode `bsz=8` (`A16=4`) | — | — | 185.3 agg tok/s | **341.8 agg tok/s** (23.41 ms, 42.7/user) | — | — |
+| Batched decode `bsz=16` (`A16=4`) | — | — | 336.5 agg tok/s | **371.2 agg tok/s** (43.10 ms, 23.2/user) | — | — |
+| Prefill `512` tokens | 697.9 tok/s (733.7 ms) | 4,796.0 tok/s (106.8 ms) | 4,775.9 tok/s (107.2 ms) | **4,817.1 tok/s** (106.3 ms) | **6.90x** | **8.6%** of 335 TOPS (28.70 TOPS) |
+| Prefill `2048` tokens | 2,013.0 tok/s (1017.4 ms) | 7,065.5 tok/s (289.9 ms) | 7,027.1 tok/s (291.4 ms) | **7,081.0 tok/s** (289.2 ms) | **3.52x** | **12.6%** of 335 TOPS (42.19 TOPS) |
+| Single `lm_head` (`fq6`, 381.4 MB) | 0.736 ms (518.2 GB/s) | 0.733 ms (520.3 GB/s) | 0.731 ms (521.8 GB/s) | **0.731 ms** (**521.8 GB/s**) | 1.01x | **94.7%** of 551 GB/s |
+
+## End-to-End Logit KL vs Exact `A16` FitQ 2.0 Reference (Stage D v3)
+
+| Path & setting | Tokens | Median KL | Mean KL | Max KL | Top-1 match | Top-5 overlap | Logit rel err |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Decode (`A16_MIN_BITS=5`, `fq6` 16-bit) | 32 | **0.00424** | 0.01269 | 0.0441 | 90.62% | 91.88% | **-20.40 dB** |
+| Decode (`A16_MIN_BITS=4`, `fq6`+`fq4p5` 16-bit) | 32 | 0.00567 | **0.01096** | **0.0378** | **93.75%** | **94.38%** | -19.84 dB |
+| Prefill (`128` tok, `fitq2_igemm_tiled` + `fitq2_moe_prefill`) | 128 | 0.00903 | 0.01664 | 0.0828 | **92.97%** | 92.97% | -20.42 dB |
+
+## Per-Token Decode Component Breakdown (Stage C -> Stage D v3, GPU Events)
+
+| Component | Stage C (ms/tok) | Stage D v1 (ms/tok) | Stage D v2 (ms/tok) | Stage D v3 (ms/tok) | Speedup vs C |
+|---|---:|---:|---:|---:|---:|
+| `BlockSparseMLP` (40 layers, routed + shared) | 18.651 | 4.661 | 4.644 | **3.991** | **4.67x** |
+| `GatedDeltaNet` (30 layers) | 4.736 | 4.396 | 3.535 | **3.566** | **1.33x** |
+| `Attention` (10 QSA layers) | 4.581 | 3.695 | 1.361 | **1.431** | **3.20x** |
+| `lm_head` (`248320x2048 fq6`) | 0.736 | 0.733 | 0.731 | **0.731** | 1.01x |
+| `PLELayer` (NVMe-streamed FP8 n-gram lookup) | 0.444 | 0.351 | 0.340 | **0.347** | 1.28x |
+| `GatedResidual` (final mixer) + `ExpandStreams` + `Embedding` | 0.066 | 0.063 | 0.061 | **0.060** | 1.10x |
+
+Note: the remaining ~2.2 ms between the module-event sum (`10.13 ms`) and total wall clock (`12.29 ms`) is the 80 per-site `TransformerBlock.attn_hc` / `mlp_hc` `ext.gr_mix` calls (measured separately in the per-op profiler).
+
+## Structural ISA Gate (Stage D v3, `gfx1201`)
+
+All 14 compiled FitQ 2.0 matrix kernels pass `python3 scripts/check_int8_wmma.py exllamav3_ext.*.so --pattern "fitq2_.*(gemv|igemm|wmma)" --require-wmma-iu8 --forbid-spills`:
+- `fitq2_igemm_kernel`: 32 `wmma_iu8`, 0 `wmma_f16`, 0 spills
+- `fitq2_gemv_kernel<1..4>`: 256 / 32 / 48 / 64 `wmma_iu8`, 0 `wmma_f16`, 0 spills
+- `fitq2_moe_decode_wmma_kernel<DualProj, OutHalf>` (3 variants): 16 `wmma_iu8` each, 0 `wmma_f16`, 0 spills
+- `fitq2_moe_grouped_wmma_kernel<DualProj, IndirectIn, OutHalf, AllowSplit>` (6 variants): 64 (`AllowSplit=true`) / 32 (`AllowSplit=false`) `wmma_iu8`, 0 `wmma_f16`, 0 spills
+
+## Key Bug Found & Fixed During Stage C Qualification
+
+- **Qwen4 FP8 PLE `weight_scale` bug in `NGramEmbedding`:** Official Qwen4-35B-A3B stores its 128 PLE shards in `F8_E4M3` accompanied by scalar `ngram_embedding.weight_scale = 0.0051` (`BF16 [1]`). Upstream `NGramEmbedding` only looked for per-row `*.scale` tables and ignored scalar `weight_scale`, inflating `PLELayer` outputs by `196x` (`max = 158.3`) and corrupting generation on both `a16` and `int8`. Wiring `weight_scale` into `NGramEmbedding` restored full coherence and dropped decode KL from `0.244` to `0.00424`.
