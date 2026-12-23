@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 560" width="820" height="560" role="img" aria-label="AMD Radeon AI PRO R9700 Qwen4-35B-A3B FitQ 2.0 4bpw benchmark comparison showing 353.2 tok/s copy-edit, 240.6 tok/s code-nothink, 183.1 tok/s code-think, 150.6 tok/s reasoning, and 919.9 tok/s batched decode at batch size 16">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; stroke: #30363d; stroke-width: 1.2; }
+      .panel { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #f0f6fc; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12px; fill: #8b949e; }
+      .leg { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #c9d1d9; }
+      .axis { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #8b949e; }
+      .val { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 700; fill: #f0f6fc; }
+      .val-m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #8b949e; }
+      .grid { stroke: #21262d; stroke-width: 1; stroke-dasharray: 3,3; }
+      .goal { stroke: #3fb950; stroke-width: 1.4; stroke-dasharray: 5,4; }
+      .goal-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #3fb950; }
+      .c1 { fill: #58a6ff; }
+      .c2 { fill: #a371f7; }
+      .c3 { fill: #f0883e; }
+      .c4 { fill: #6e7681; }
+      .c5 { fill: #3fb950; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="1" y="1" width="818" height="558" rx="12"/>
+
+  <!-- Top panel: Cross-engine single-stream leaderboard -->
+  <rect class="panel" x="16" y="16" width="788" height="290" rx="10"/>
+  <text class="title" x="34" y="42">AMD Radeon AI PRO R9700 — Qwen4-35B-A3B Single-Stream Throughput (ECC-on, 551 GB/s roof)</text>
+  <text class="sub" x="34" y="61">Decode tok/s (higher is better) · FitQ 2.0 4bpw uses 19.48 GiB VRAM (10.0 GiB free) vs RedShift 28.2 GiB · Verify KL 0.00014 (100% top-1)</text>
+
+  <!-- Legend -->
+  <rect class="c1" x="34" y="75" width="11" height="11" rx="2"/>
+  <text class="leg" x="50" y="85">FitQ 2.0 4bpw + DFlash2 (19.5 GiB)</text>
+  <rect class="c2" x="262" y="75" width="11" height="11" rx="2"/>
+  <text class="leg" x="278" y="85">RedShift 6bpw + DFlash2 (28.2 GiB)</text>
+  <rect class="c3" x="492" y="75" width="11" height="11" rx="2"/>
+  <text class="leg" x="508" y="85">Vulkan UD-Q3_K_XL</text>
+  <rect class="c4" x="646" y="75" width="11" height="11" rx="2"/>
+  <text class="leg" x="662" y="85">EXL3-HIP 3bpw</text>
+
+  <!-- Grid: y=268 (0) to y=108 (400), scale = 0.4 px / tok/s -->
+  <line class="grid" x1="62" y1="268" x2="782" y2="268"/>
+  <line class="grid" x1="62" y1="228" x2="782" y2="228"/>
+  <line class="grid" x1="62" y1="188" x2="782" y2="188"/>
+  <line class="goal" x1="62" y1="148" x2="782" y2="148"/>
+  <line class="grid" x1="62" y1="108" x2="782" y2="108"/>
+
+  <text class="axis" x="54" y="272" text-anchor="end">0</text>
+  <text class="axis" x="54" y="232" text-anchor="end">100</text>
+  <text class="axis" x="54" y="192" text-anchor="end">200</text>
+  <text class="goal-txt" x="54" y="152" text-anchor="end">300</text>
+  <text class="axis" x="54" y="112" text-anchor="end">400</text>
+  <text class="goal-txt" x="780" y="142" text-anchor="end">300 tok/s target</text>
+
+  <!-- copy_edit: 353.2 -->
+  <rect class="c1" x="114" y="126.7" width="44" height="141.3" rx="3"/>
+  <text class="val" x="136" y="120" text-anchor="middle">353.2</text>
+  <text class="axis" x="136" y="289" text-anchor="middle">copy_edit</text>
+
+  <!-- code_nothink: 240.6, 224.2, 197.0, 175.9 -->
+  <rect class="c1" x="234" y="171.8" width="32" height="96.2" rx="3"/>
+  <text class="val" x="250" y="165" text-anchor="middle">240.6</text>
+  <rect class="c2" x="270" y="178.3" width="32" height="89.7" rx="3"/>
+  <text class="val-m" x="286" y="172" text-anchor="middle">224</text>
+  <rect class="c3" x="306" y="189.2" width="32" height="78.8" rx="3"/>
+  <text class="val-m" x="322" y="183" text-anchor="middle">197</text>
+  <rect class="c4" x="342" y="197.6" width="32" height="70.4" rx="3"/>
+  <text class="val-m" x="358" y="191" text-anchor="middle">176</text>
+  <text class="axis" x="304" y="289" text-anchor="middle">code_nothink</text>
+
+  <!-- code_think: 183.1, 173.0, 145.2, 164.1 -->
+  <rect class="c1" x="434" y="194.8" width="32" height="73.2" rx="3"/>
+  <text class="val" x="450" y="188" text-anchor="middle">183.1</text>
+  <rect class="c2" x="470" y="198.8" width="32" height="69.2" rx="3"/>
+  <text class="val-m" x="486" y="192" text-anchor="middle">173</text>
+  <rect class="c3" x="506" y="209.9" width="32" height="58.1" rx="3"/>
+  <text class="val-m" x="522" y="204" text-anchor="middle">145</text>
+  <rect class="c4" x="542" y="202.4" width="32" height="65.6" rx="3"/>
+  <text class="val-m" x="558" y="196" text-anchor="middle">164</text>
+  <text class="axis" x="504" y="289" text-anchor="middle">code_think</text>
+
+  <!-- reasoning_think: 150.6, 140.9, 139.3 -->
+  <rect class="c1" x="642" y="207.8" width="34" height="60.2" rx="3"/>
+  <text class="val" x="659" y="201" text-anchor="middle">150.6</text>
+  <rect class="c2" x="680" y="211.6" width="34" height="56.4" rx="3"/>
+  <text class="val-m" x="697" y="205" text-anchor="middle">141</text>
+  <rect class="c4" x="718" y="212.3" width="34" height="55.7" rx="3"/>
+  <text class="val-m" x="735" y="206" text-anchor="middle">139</text>
+  <text class="axis" x="697" y="289" text-anchor="middle">reasoning_think</text>
+
+  <!-- Bottom panel: Batched decode scaling + prefill callout -->
+  <rect class="panel" x="16" y="320" width="788" height="224" rx="10"/>
+  <text class="title" x="34" y="346">Stage D → Stage E Batched Decode Scaling (Strict Int8 WMMA, 0 A16 Fallbacks)</text>
+  <text class="sub" x="34" y="365">Aggregate decode tok/s across concurrent streams · 2,048-token prefill holds 7,081 tok/s (1.75x RedShift, 2.4-2.6x Vulkan)</text>
+
+  <rect class="c4" x="34" y="379" width="11" height="11" rx="2"/>
+  <text class="leg" x="50" y="389">Stage D (before grouped verify WMMA)</text>
+  <rect class="c1" x="280" y="379" width="11" height="11" rx="2"/>
+  <text class="leg" x="296" y="389">Stage E (static run)</text>
+  <rect class="c5" x="434" y="379" width="11" height="11" rx="2"/>
+  <text class="leg" x="450" y="389">Stage E (peak run)</text>
+
+  <!-- Grid: y=512 (0) to y=412 (1000), scale = 0.1 px / tok/s -->
+  <line class="grid" x1="62" y1="512" x2="782" y2="512"/>
+  <line class="grid" x1="62" y1="487" x2="782" y2="487"/>
+  <line class="grid" x1="62" y1="462" x2="782" y2="462"/>
+  <line class="grid" x1="62" y1="437" x2="782" y2="437"/>
+  <line class="grid" x1="62" y1="412" x2="782" y2="412"/>
+
+  <text class="axis" x="54" y="516" text-anchor="end">0</text>
+  <text class="axis" x="54" y="491" text-anchor="end">250</text>
+  <text class="axis" x="54" y="466" text-anchor="end">500</text>
+  <text class="axis" x="54" y="441" text-anchor="end">750</text>
+  <text class="axis" x="54" y="416" text-anchor="end">1000</text>
+
+  <!-- bsz=4: 233.3, 296.0, 307.4 -->
+  <rect class="c4" x="122" y="488.7" width="46" height="23.3" rx="3"/>
+  <text class="val-m" x="145" y="483" text-anchor="middle">233</text>
+  <rect class="c1" x="174" y="482.4" width="46" height="29.6" rx="3"/>
+  <text class="val" x="197" y="476" text-anchor="middle">296</text>
+  <rect class="c5" x="226" y="481.3" width="46" height="30.7" rx="3"/>
+  <text class="val" x="249" y="475" text-anchor="middle">307</text>
+  <text class="axis" x="197" y="532" text-anchor="middle">bsz = 4 (+32%)</text>
+
+  <!-- bsz=8: 341.8, 519.9, 535.8 -->
+  <rect class="c4" x="352" y="477.8" width="46" height="34.2" rx="3"/>
+  <text class="val-m" x="375" y="472" text-anchor="middle">342</text>
+  <rect class="c1" x="404" y="460.0" width="46" height="52.0" rx="3"/>
+  <text class="val" x="427" y="454" text-anchor="middle">520</text>
+  <rect class="c5" x="456" y="458.4" width="46" height="53.6" rx="3"/>
+  <text class="val" x="479" y="452" text-anchor="middle">536</text>
+  <text class="axis" x="427" y="532" text-anchor="middle">bsz = 8 (+57%)</text>
+
+  <!-- bsz=16: 371.2, 919.9, 934.8 -->
+  <rect class="c4" x="582" y="474.9" width="46" height="37.1" rx="3"/>
+  <text class="val-m" x="605" y="469" text-anchor="middle">371</text>
+  <rect class="c1" x="634" y="420.0" width="46" height="92.0" rx="3"/>
+  <text class="val" x="657" y="414" text-anchor="middle">920</text>
+  <rect class="c5" x="686" y="418.5" width="46" height="93.5" rx="3"/>
+  <text class="val" x="709" y="412" text-anchor="middle">935</text>
+  <text class="axis" x="657" y="532" text-anchor="middle">bsz = 16 (2.52x)</text>
+</svg>
