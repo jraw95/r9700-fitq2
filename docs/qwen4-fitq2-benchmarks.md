@@ -114,6 +114,30 @@ Static `num_draft_tokens=7, hybrid_draft_tokens=15` is recommended over `--dynam
 | Patched `llama.cpp` Vulkan `UD-Q3_K_XL` + DFlash2 | 19.0-24.3 GiB | — | 197.0 tok/s | 145.2 tok/s | — | 2,726-2,972 tok/s | — |
 | `EXL3-HIP` 3bpw C++20 + MTP | 14.8 GiB | — | 175.9 tok/s | 164.1 tok/s | 139.3 tok/s | — | — |
 
+## Stage F: ECC-Off (`628.7 GB/s`), Single-Launch `GatedResidual`, Fused `GatedDeltaNet`, & Safe Draft HIP Graph (`fitq2/stage-f-perf`, PR #6)
+
+After disabling ECC (`amdgpu.ras_enable=0`), the R9700 exposed **`31.86 GiB`** usable VRAM (+2.00 GiB, `12.00 GiB` free with Qwen4 + DFlash2) and measured **`628.7 GB/s`** pure streaming VRAM read (`1 GiB` float32 reduction, **98.2%** of the 640 GB/s paper spec, +14.1% over ECC-on `551 GB/s`). Single `lm_head` (`248320x2048 fq6`, `381.4 MB`) reached **`0.645–0.649 ms` = `588–591 GB/s`** (**93.5–94.0%** of the ECC-off roof).
+
+Stage F combines the Opus 5.6-audited Step 2 generator/draft/PLE wins with Step 3 kernel fusion:
+- **Single-launch fused `GatedResidual`** (`gr_wmma_rdna.cuh`, `hc_mix.cu`): `243 -> 81` launches/step (`gr_mix` `3.21 -> 2.29 ms` at `seqlen=1`, `-28.4%`; `3.06 -> 2.72 ms` at `seqlen=8`, `-11.0%`), 0 spills.
+- **Two-kernel fused `GatedDeltaNet`** (`gdn.cu`, `gated_delta_net.py`): `270 -> 180` launches/step supporting both `silu` and Qwen4's `sigmoid` gate (`GDN` `3.13 -> 2.76 ms` at `seqlen=1`, `-11.5%`; `3.63 -> 3.30 ms` at `seqlen=8`, `-8.7%`), 0 spills.
+- **Safe 5-layer DFlash2 draft HIP graph (`hip_graph.py`, `EXL3_ROCM_DRAFT_GRAPH=1`) + batched greedy readback + event-overlapped tap projection (`generator.py`) + `MoeScratch` epoch (`fitq2_wmma_rocm.cu`) + batched `PLELayer` + `EXL3_HOST_MEM_RESERVE_MB=4096` (`row_table.py`):** Shaves another `~0.46 ms/rd` on every DFlash2 suite, passing `128/128` bit-exact greedy parity (`exact_match=True`, `first_diff=None`) and `96/96` exact parity at `2,990` tokens (`>2,051` QSA threshold, `1 capture, 23 hits, 0 declines, 0 fallbacks`).
+- **Verification gates:** `628/628` unit + GPU parity tests passed in `13.24s`; `17/17` FitQ2 Int8 WMMA kernels + `4/4` fused `GatedResidual` kernels + all fused `GatedDeltaNet` kernels pass zero-spill ISA gates; `0` A16 fallbacks across `10,299,857` runtime dispatches; decode KL vs exact `A16` is `0.00673` median (`A16_MIN_BITS=5`) / `0.00653` median (`93.75%` top-1, max KL `0.0470` at `A16_MIN_BITS=4`).
+
+| Workload (Qwen4-35B-A3B-FITQ2-4bpw) | Stage E (ECC-on `551 GB/s`) | Stage E (ECC-off `628.7 GB/s`) | Stage F (ECC-off + Fusion + Draft Graph) |
+|---|---:|---:|---:|
+| Base decode `A16_MIN_BITS=5` (no draft) | 81.37 tok/s (12.29 ms) | 86.45 tok/s (11.57 ms) | **98.41 tok/s** (10.16 ms) |
+| Base decode `A16_MIN_BITS=4` (no draft) | 80.08 tok/s (12.49 ms) | 88.02 tok/s (11.36 ms) | **101.25 tok/s** (9.88 ms) |
+| DFlash2 `copy_edit_nothink` (`7/15`) | 353.18 tok/s (20.97 ms/rd) | 356.66 tok/s (20.76 ms/rd) | **396.37 tok/s** (19.24 ms/rd) |
+| DFlash2 `code_nothink` (`7/15`) | 240.64 tok/s (19.48 ms/rd) | 254.30 tok/s (18.61 ms/rd) | **261.74 tok/s** (17.75 ms/rd) |
+| DFlash2 `code_think` (`<think>\n`, `7/15`) | 183.08 tok/s (19.94 ms/rd) | 225.51 tok/s (18.73 ms/rd) | **211.60 tok/s** (**17.76 ms/rd**) |
+| DFlash2 `reasoning_think` (`<think>\n`, `7/15`) | 150.57 tok/s (20.08 ms/rd) | 172.51 tok/s (18.63 ms/rd) | **162.23 tok/s** (**18.00 ms/rd**) |
+| Batched decode `bsz=4` | 296.0 tok/s (74.0/user) | 322.7 tok/s (80.7/user) | **348.3 tok/s** (87.1/user) |
+| Batched decode `bsz=8` | 519.9 tok/s (65.0/user) | 570.0 tok/s (71.3/user) | **625.6 tok/s** (78.2/user) |
+| Batched decode `bsz=16` | 919.9 tok/s (57.5/user) | 1,017.9 tok/s (63.6/user) | **1,104.2 tok/s** (69.0/user) |
+| Prefill `2048` tokens | 7,081.0 tok/s (289.2 ms) | 7,847.5 tok/s (261.0 ms) | **7,829.9 tok/s** (261.6 ms) |
+| Single `lm_head` (`381.4 MB fq6`) | 0.731 ms (521.8 GB/s) | 0.649 ms (587.7 GB/s) | **0.645–0.649 ms** (**588–591 GB/s**) |
+
 ## Key Bug Found & Fixed During Stage C Qualification
 
 - **Qwen4 FP8 PLE `weight_scale` bug in `NGramEmbedding`:** Official Qwen4-35B-A3B stores its 128 PLE shards in `F8_E4M3` accompanied by scalar `ngram_embedding.weight_scale = 0.0051` (`BF16 [1]`). Upstream `NGramEmbedding` only looked for per-row `*.scale` tables and ignored scalar `weight_scale`, inflating `PLELayer` outputs by `196x` (`max = 158.3`) and corrupting generation on both `a16` and `int8`. Wiring `weight_scale` into `NGramEmbedding` restored full coherence and dropped decode KL from `0.244` to `0.00424`.

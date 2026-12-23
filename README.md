@@ -1,11 +1,12 @@
 # R9700 FitQ 2.0 — Native Int8 WMMA LLM Inference for AMD RDNA4 (`gfx1201`) in ExLlamaV3
 
 [![GPU](https://img.shields.io/badge/AMD_GPU-Radeon_AI_PRO_R9700_(gfx1201)-ed1c24?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
-[![Single-Stream](https://img.shields.io/badge/Qwen4--35B--A3B_+_DFlash2-353.2_tok%2Fs-3fb950?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
-[![Batched](https://img.shields.io/badge/Batched_bsz%3D16-919.9_tok%2Fs-58a6ff?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
-[![Prefill](https://img.shields.io/badge/Prefill_2048-7%2C081_tok%2Fs-a371f7?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
-[![VRAM](https://img.shields.io/badge/VRAM_Footprint-19.48_GiB-f0883e?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
-[![Verify KL](https://img.shields.io/badge/Verify_KL_vs_FP16-0.00014_(100%25_top--1)-3fb950?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
+[![Single-Stream](https://img.shields.io/badge/Qwen4--35B--A3B_+_DFlash2-396.4_tok%2Fs-3fb950?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
+[![Base Decode](https://img.shields.io/badge/No--Draft_Decode-101.3_tok%2Fs-58a6ff?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
+[![Batched](https://img.shields.io/badge/Batched_bsz%3D16-1%2C104_tok%2Fs-58a6ff?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
+[![Prefill](https://img.shields.io/badge/Prefill_2048-7%2C830_tok%2Fs-a371f7?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
+[![VRAM](https://img.shields.io/badge/VRAM_Footprint-19.48_GiB_(12_GiB_free)-f0883e?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
+[![Parity](https://img.shields.io/badge/DFlash2_Parity-128%2F128_exact-3fb950?style=flat-square)](docs/qwen4-fitq2-benchmarks.md)
 
 Native **FitQ 2.0 (`FITQ2`)** inference, ROCm HIP **Int8 WMMA (`v_wmma_i32_16x16x16_iu8`)** kernels, **DFlash2** speculative decoding acceleration, and reproducible benchmarks for the **AMD Radeon AI PRO R9700** (`gfx1201` / RDNA4, 32 GB) in our [ExLlamaV3 fork](https://github.com/jraw95/exllamav3).
 
@@ -21,14 +22,15 @@ Measured on `mint-k12` (AMD Radeon AI PRO R9700 32 GB, ECC-on measured roof `551
 
 | Engine & Quantization (R9700 ECC-on) | VRAM | `copy_edit` | `code_nothink` | `code_think` | `reasoning` | `prefill 2048` | `bsz=16` batched |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **FitQ 2.0 4bpw + DFlash2 (ours, Stage E)** | **19.48 GiB** | **353.2 tok/s** | **240.6 tok/s** | **183.1 tok/s** | **150.6 tok/s** | **7,081 tok/s** | **919.9 tok/s** |
+| **FitQ 2.0 4bpw + DFlash2 (Stage F, ECC-off `628.7 GB/s`)** | **19.48 GiB** | **396.4 tok/s** | **261.7 tok/s** | **211.6 tok/s** | **162.2 tok/s** | **7,830 tok/s** | **1,104.2 tok/s** |
+| **FitQ 2.0 4bpw + DFlash2 (Stage E, ECC-on `551 GB/s`)** | **19.48 GiB** | **353.2 tok/s** | **240.6 tok/s** | **183.1 tok/s** | **150.6 tok/s** | **7,081 tok/s** | **919.9 tok/s** |
 | RedShift 6bpw Turbo + DFlash2 | 28.2 GiB | — | 224.2 tok/s | 173.0 tok/s | 140.9 tok/s | 4,053 tok/s | — |
 | Patched `llama.cpp` Vulkan `UD-Q3_K_XL` + DFlash2 | 19.0–24.3 GiB | — | 197.0 tok/s | 145.2 tok/s | — | 2,726–2,972 tok/s | — |
 | `EXL3-HIP` 3bpw C++20 + MTP | 14.8 GiB | — | 175.9 tok/s | 164.1 tok/s | 139.3 tok/s | — | — |
 
-- **Base single-token decode (no draft):** `82.1–83.3 tok/s` (`lm_head` `248320×2048 fq6` runs at `521.8 GB/s` = **94.7%** of the measured `551 GB/s` R9700 VRAM roof).
-- **Batched decode scaling:** `296.0–307.4 tok/s` (`bsz=4`), `519.9–535.8 tok/s` (`bsz=8`), and **`919.9–934.8 tok/s`** (`bsz=16`, **2.5×** Stage D).
-- **Numerical accuracy vs exact FP16 (`A16`) reference:** Stage E 8-token verify KL is **`0.00014` median** (`0.00063` mean, `0.00608` max) with **`100.00%` top-1 agreement**.
+- **Base single-token decode (no draft):** **`101.25 tok/s`** (`A16_MIN_BITS=4`, `9.88 ms/tok`) / **`98.41 tok/s`** (`A16_MIN_BITS=5`, `10.16 ms/tok`); `lm_head` (`248320×2048 fq6`) reaches **`588–591 GB/s`** (**93.5–94.0%** of the `628.7 GB/s` ECC-off roof).
+- **Batched decode scaling:** `348.3 tok/s` (`bsz=4`), `625.6 tok/s` (`bsz=8`), and **`1,104.2 tok/s`** (`bsz=16`, **2.97×** Stage D).
+- **Numerical accuracy vs exact FP16 (`A16`) reference:** `128/128` bit-exact DFlash2 greedy parity (`exact_match=True`), `96/96` exact parity past `2,990` tokens (`>2,051` QSA threshold), verify KL **`0.00014` median** (`100%` top-1), and decode KL `0.00653` (`93.75%` top-1 at `A16_MIN_BITS=4`).
 - **Full numbers, hardware floor derivation, and profiling breakdown:** [docs/qwen4-fitq2-benchmarks.md](docs/qwen4-fitq2-benchmarks.md).
 
 ## Project Roadmap & Checklist
@@ -42,9 +44,11 @@ Measured on `mint-k12` (AMD Radeon AI PRO R9700 32 GB, ECC-on measured roof `551
 - [x] **Stage D — Zero-Sync Fused MoE Decode/Prefill & `Fitq2GemvPlan`:** Added device-routed MoE kernels with fused shared-expert dual-rotation + sigmoid gate, 64-CU `Fitq2GemvPlan`, fused GDN `gdn_ba_gemv`, and 4-way fused QSA attention — reaching `81.4 tok/s` decode and `7,081 tok/s` prefill ([ExLlamaV3 PR #4](https://github.com/jraw95/exllamav3/pull/4)).
 - [x] **Stage E — DFlash2 Speculative Verify & Batched Decode Breakthrough:** Added GPU expert-grouped verify WMMA (`M=2..16`), `LinearFITQ2.reconstruct_columns` for Int8 `SparseHead`, native `gfx12` FP16 WMMA `GatedResidual` and skinny-M GEMM, zero-copy GDN verify, and fast `PLELayer` `save_history` — passing **365/365 tests**, **17/17 Int8 + 6/6 FP16 WMMA ISA gates** (0 spills), and reaching **353.2 tok/s** single-stream and **919.9 tok/s** `bsz=16` ([ExLlamaV3 PR #5](https://github.com/jraw95/exllamav3/pull/5), [r9700-fitq2 PR #2](https://github.com/jraw95/r9700-fitq2/pull/2)).
 
+- [x] **Stage F — ECC-Off (`628.7 GB/s`), Single-Launch `GatedResidual`, Fused `GatedDeltaNet`, & Safe Draft HIP Graph:** Fused 81 `GatedResidual` calls (`243 -> 81` launches, `-28.4%` at `seqlen=1`) and 30 `GatedDeltaNet` layers (`270 -> 180` launches, `silu`+`sigmoid` gates), added batched greedy readback, event-overlapped DFlash2 tap projection, `MoeScratch` epoch, batched `PLELayer`, and opt-in `DraftHipGraphCache` (`EXL3_ROCM_DRAFT_GRAPH=1`) — passing **628/628 tests**, hitting **`101.25 tok/s`** no-draft, **`396.37 tok/s`** `copy_edit`, **`261.74 tok/s`** `code_nothink`, **`211.60 tok/s`** `code_think` (`17.76 ms/rd`), **`1,104.2 tok/s`** `bsz=16`, and **`7,830 tok/s`** prefill ([ExLlamaV3 PR #6](https://github.com/jraw95/exllamav3/pull/6)).
+
 ### Up Next
-- [ ] **Merge Stage E & Consolidate Stack:** Review and merge [ExLlamaV3 PR #5](https://github.com/jraw95/exllamav3/pull/5) and consolidate the FitQ 2.0 branch stack onto `jraw95/exllamav3` `dev`.
-- [ ] **ECC-Off Bandwidth Re-Benchmark (`amdgpu.ras_enable=0`):** Re-run the Stage E suite after a cold power cycle (~`610 GB/s` VRAM roof vs `551 GB/s`, targeting ~`385+ tok/s` `copy_edit` and ~`265+ tok/s` `code_nothink`).
+- [ ] **Merge Stage F & Consolidate Stack:** Review and merge [ExLlamaV3 PR #6](https://github.com/jraw95/exllamav3/pull/6) and consolidate the FitQ 2.0 branch stack onto `jraw95/exllamav3` `dev`.
+- [ ] **Quantized DFlash2 Drafter:** Quantize the 790 MB FP16 5-layer DFlash2 draft model to Int8/FitQ2 to cut draft forward latency from `~1.7 ms` toward `~0.8 ms/rd`.
 - [ ] **Expand Model & Bitrate Coverage:** Benchmark dense `Muse-Glimmer-1.5-30B-FITQ2-K6` alongside lower-bitrate Qwen4 checkpoints (`3bpw`, `K3.5`, `1.5bpw`).
 - [ ] **ROCm Wave32 FitQ 2.0 Encoder:** Port the FitQ 2.0 trellis encoder to ROCm Wave32 to quantize large models (such as NemoChonk-Nano-95B) directly on the R9700.
 - [ ] **RDNA4 Quickstart & Serving Guide:** Publish prebuilt ROCm wheels and TabbyAPI / OpenAI-compatible serving instructions for AMD `gfx1201` users.
