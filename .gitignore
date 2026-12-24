@@ -2,5 +2,7 @@ __pycache__/
 *.pyc
 receipts/*/server.log
 receipts/*/debug-*.json
+receipts/*/dryrun-*.json
 receipts/*/receipt-*.json
 receipts/*/summary.json
+receipts/localmaxxing-matrix-*/

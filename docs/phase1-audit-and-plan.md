@@ -60,58 +60,10 @@ Unrotation: `W = diag(s_out) H_{rot_out} W~ H_{rot_in} diag(s_in)`.
 
 ---
 
-## 2. Runtime Integration Surface Audit
+## 2. Shipped Implementation Mapping
 
-| Criterion | `turboderp-org/exllamav3` (`dev` -> `jraw95/exllamav3`) *(recommended)* | `GGZ14/saber-engine` |
-|---|---|---|
-| Target models | **NemoChonk-Nano-95B + MTP, Muse Glimmer 1.5, Qwen4, D-Flash 2**, + 50+ archs | Only `qwen4_moe`, `qwen3_5` 27B, `inkling2_loop` (no NemoChonk, no Muse Glimmer) |
-| Single-R9700 fit | Native TP=1 ROCm/HIP build already proven on this host's ROCm SDK (`gfx1201`) | Qwen4 MoE native FitQ path is TP=2-first (`docs/FITQ-GUIDE.md`) |
-| Existing `gfx1201` Int8 WMMA | **`exllamav3_ext/rocm/igemm_had_rocm.cu`** already has `v_wmma_i32_16x16x16_iu8_w32_gfx12` + fused 128-pt output Hadamard + `svh` epilogue; `exl3_gemv_int8_kernel_hip.cuh` + `exl3_moe_coop_dp4a.cu` have cooperative Int8 decode | **`crates/saber-kernels/hip/tqdmix.hip`** + `flashnext_trunk8i_s128.hip` have production `gfx1201` FitQ 1.0 fused unpack + unsigned×signed `wmma_i32_16x16x16_iu8` + exact `256*acc - c256*sa` epilogue |
-| Container & tile alignment | `SafetensorsCollection` already reads sharded `safetensors`; FitQ 2.0 `input_major` `[K/16, N/16, W]` matches EXL3 tile order with zero transpose | Reads monolithic FitQ 1.0 `.fitq` (`[N/16, K/16, W]`, `fp16` `s_row`, `t2..t6`); would need new manifest/safetensors reader + tile-order rewrite |
-| Trade-off | Requires writing FitQ 2.0 loader + HIP decode/WMMA kernels in C++/HIP + Python (`LinearFITQ2` + MoE path) | Fastest reference for Qwen4 FitQ 1.0, but cannot run NemoChonk or Muse Glimmer without porting entire model architectures to Rust |
-
-**Recommendation:** Build **first on `jraw95/exllamav3`** (branched off official `turboderp-org/exllamav3` `dev` in `~/.local/src/exllamav3-fitq2`), directly adapting `saber-engine`'s proven `gfx1201` RDNA4 ISA idioms (`__builtin_amdgcn_raw_buffer_load_b32`, `__builtin_amdgcn_alignbit`, analytic lane plans, and unsigned×signed `v_wmma_i32_16x16x16_iu8_w32_gfx12`) into `exllamav3_ext/rocm/`.
-
-### Verified Integration Seams in `exllamav3`
-- `loader/safetensors.py`: extend `SafetensorsCollection` (or add `Fitq2ManifestAdapter`) to detect `fitq_manifest.json` (`format=="FITQ"`, `version==2`), verify `meta.signature`/`weights_sha256`, resolve shared `sign_in` (`L<l>.in.<stack>.k<K>.signs`) -> unpacked `fp16` `±1` vectors (or keep packed `u32` bits for register-level sign flips), and expose per-tensor FitQ 2.0 records (`streams`/`u8`, `s_row`, `out_signs`, `code`, `unit`, `rot_in`, `rot_out`).
-- `modules/linear.py`: add `is_fitq2_storage()` and `load_fitq2()` alongside `load_exl3()` -> instantiates `LinearFITQ2` (in new `modules/quant/fitq2.py`).
-- `modules/block_sparse_mlp.py`: support `LinearFITQ2` experts (initially via per-expert / code-grouped batched dispatch, then fused `tqdmix`-style MoE HIP kernel handling heterogeneous per-expert FitQ 2.0 codes).
-- `exllamav3_ext/rocm/`: add `fitq2_decode_rocm.hip`, `fitq2_gemv_wmma_rocm.hip`, `fitq2_igemm_rocm.hip`, and `fitq2_moe_rocm.hip`, bound via `bindings_hip.cpp` and `ext.py`.
-
----
-
-## 3. Staged Implementation Plan
-
-### Stage A — Bit-Exact CPU & HIP FitQ 2.0 Decoder + Golden Vector Suite (Zero-GPU Prep First)
-1. Clone `https://github.com/jraw95/exllamav3` (forked from `turboderp-org/exllamav3`) into `/home/jrmint/.local/src/exllamav3-fitq2`, branch `fitq2/stage-a-decoder` off `dev`.
-2. Implement standalone C++17 / HIP header `fitq2_decode.cuh` covering **all 16 codes** (`fq0p5..fq6` + `plain8`), planar coarse/fine bit extraction, and exact left-to-right FP32 value arithmetic (`((float(q) - centre) * unit) * s_row[n]`).
-3. Write a CPU + PyTorch test harness in `r9700-fitq2/tests/` (and in the fork) verifying **bit-exact parity (0 ULP on `q`, 0 ULP on rotated FP32 `W~`)** against:
-   - All 9 JSON golden files in `GPTQModel/tests/data/fitq/*.json` (`fq2..fq6`, `plain8`).
-   - The independent bit-by-bit scalar oracle from `test_exl3_fitq2.py` across all 16 codes (including `fq0p5..fq1p75`).
-   - Exact FP64 Sylvester Hadamard unrotation (`R >= 128`) and `fitq_manifest.json` `weights_sha256` / `signature` verification.
-4. Once `/tmp/r9700-gpu-serial.lock` is free (`<1 GiB` VRAM used), run the identical golden suite on the HIP GPU decoder (`reconstruct_rotated` + `reconstruct_u8`) and confirm 0-bit mismatch vs CPU.
-
-### Stage B — `gfx1201` HIP Unpack + Hadamard-Rotated Int8 WMMA GEMM/GEMV + Exact FP16/BF16 Reference Path
-1. **Exact A16 (FP16/BF16) reference path:** Implement `fitq2_reconstruct_fp16` (unpacks tiles to rotated FP16 `[K, N]` or `[N, K]` with `s_row` applied) + existing `had_r_128` + `hgemm_recon` + output `had_r_128` + `svh`. This gives an immediate bit-verified correctness and KL baseline for every linear and MoE layer before tuning Int8.
-2. **Direct Int8 WMMA GEMM (prefill, `M > 16`) — `fitq2_igemm_had_rocm.hip`:**
-   - Quantize rotated activations per-128-K-block (`a8_block_size = 128`) into signed `i8` `xq` + FP32 block scale `sx[m, blk]` + exact integer block sum `sa[m, blk] = sum_{k in blk} xq[m, k]` (fused with input sign flip + 128-pt FWHT, following `saber-engine`'s `flashnext_trunk8i_s128.hip`).
-   - Unpack FitQ 2.0 tiles into `uint8` `q` (either on-the-fly into WMMA fragments for memory-bound regimes or into an L2/LDS `u8` slab for large `M`, analogous to `igemm_had_rocm.cu`).
-   - Execute RDNA4 unsigned×signed WMMA: `__builtin_amdgcn_wmma_i32_16x16x16_iu8_w32_gfx12(false, w_u8, true, x_i8, acc, false)` at full **383 Int8 TOPS** (2048 ops/clk/CU) — **zero centre subtraction inside the K-loop**!
-   - Accumulate per-128-block in FP32: `acc_f32 += (float)(2 * acc_i32 - c2 * sa[m, blk]) * (0.5f * sx[m, blk])` (using exact integer `c2 = round(2 * centre)` since every FitQ 2.0 `centre` is an exact integer or half-integer!), then multiply by `unit * s_row[n]` and run the fused 128-pt output Hadamard + `svh` epilogue from `igemm_had_rocm.cu`.
-   - For `plain8`: use `q_i8 = u ^ 0x80` (`signed × signed` WMMA, `centre = 0`, `unit = 1.0`), zero centre correction needed.
-3. **Fused decode GEMV / small-batch WMMA (`M = 1..16`) — `fitq2_gemv_wmma_rocm.hip`:**
-   - Adapt `saber-engine`'s Wave32 `Plan4`/`PlanM` analytic lane plans (`__builtin_amdgcn_raw_buffer_load_b32` + `__builtin_amdgcn_alignbit`) to FitQ 2.0's `input_major` tile order `[K/16, N/16, W]` and all 16 codes (specialized fast paths for `fq4`, `fq3p5`, `fq6`, `fq3`, `fq2`, `fq1p25`/`fq1p5`/`fq1p75`, `plain8`).
-   - Split-K across waves per workgroup with LDS reduction + per-row `s_row[n]` + fused 128-pt output Hadamard + `svh`.
-4. **Fused MoE kernel (`fitq2_moe_rocm.hip`):**
-   - Grouped by code type (or runtime-switched `tqdmix`-style dispatch for heterogeneous experts like `Qwen4-35B-A3B-FITQ2-1.5bpw`), supporting both `M=1..16` decode and LDS-slab prefill.
-5. **Verification gate:** Measure max abs error, cosine similarity, and logit KL divergence of the Int8 WMMA A8 path vs the exact A16 reference path across every code (`fq0p5..fq6`, `plain8`).
-
-### Stage C — End-to-End Checkpoint Loading & R9700 Benchmarking
-1. **Milestone C1 (Dense uniform `fq6`):** Load `wrldsuksgo2mars/Muse-Glimmer-1.5-30B-FITQ2-K6` in `jraw95/exllamav3`, verify exact A16 vs A8 WMMA KL divergence and token parity against `exllamav3-glimmer`, and benchmark decode (`b=1`) + prefill (`2k/8k`) tok/s under the R9700 cgroup/lock policy (`EXL3_EXPANDABLE_SEGMENTS=0`, `EXL3_GRAPHS=0`).
-2. **Milestone C2 (MoE + mixed bitwidths + sub-2-bit):** Load `wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-K3.5` (and `1.5bpw` to exercise `fq1p25`/`fq1p75`/`fq2` + heterogeneous experts), verify KL and benchmark decode/prefill throughput against existing Qwen4 EXL3/GGUF baselines.
-3. Publish reproducible benchmark results, KL tables, and kernel notes on `jraw95/exllamav3` (and our project docs).
-
-### Stage D — Optional ROCm Wave32 Port of FitQ 2.0 Encoders (for Quantizing NemoChonk-Nano-95B on R9700)
-1. Port the core FitQ 2.0 CUDA encoders from `tpurtell/GPTQModel` (`fitq_fwht.cu`, `fitq_plain8.cu`, `fitq_beam.cu`, `fitq_split_beam.cu`, `fitq_q2_l24.cu`, `fitq_v4.cu`, and optionally `fitq2_v4/v8/v16.cu`) to ROCm Wave32 HIP (`__shfl_xor` / Wave32 ballot masks, reusing the Wave32 conversion idioms proven in `Morrowmake/fitq` `v1.0.4+`).
-2. Verify **bit-exact tile parity** against `GPTQModel`'s PyTorch reference search (`encode_tiles_ref`) and `tests/data/fitq/*.json` encode golden vectors.
-3. Quantize NemoChonk-Nano-95B-A7B directly on `mint-k12` (streaming layer-by-layer within the 24 GiB RAM cgroup cap) and benchmark FitQ 2.0 vs EXL3 on the R9700.
+All planned Stages A through F are implemented and merged on [`jraw95/exllamav3`](https://github.com/jraw95/exllamav3) branch [`fitq2/stage-c-qwen4`](https://github.com/jraw95/exllamav3/tree/fitq2/stage-c-qwen4):
+- **Format, manifest, & CPU/GPU decoder:** `exllamav3/modules/quant/fitq2_spec.py`, `exllamav3/loader/fitq2_manifest.py`, `exllamav3/exllamav3_ext/quant/fitq2_decode.{cu,cuh}`
+- **Direct packed `gfx1201` Int8 WMMA GEMV / IGEMM / MoE / Verify:** `exllamav3/exllamav3_ext/rocm/fitq2_lane_rocm.cuh`, `fitq2_wmma_rocm.{cu,cuh}`, `exllamav3/modules/quant/fitq2.py`, `exllamav3/modules/block_sparse_mlp.py`
+- **Qwen4 fusion & DFlash2 draft acceleration:** `exllamav3/exllamav3_ext/rocm/gr_wmma_rdna.cuh`, `hgemm_skinny_rdna.cuh`, `exllamav3/exllamav3_ext/gdn.cu`, `exllamav3/model/hip_graph.py`
+- **End-to-end R9700 benchmarks & LocalMaxxing verified runs:** [docs/qwen4-fitq2-benchmarks.md](qwen4-fitq2-benchmarks.md)

@@ -15,7 +15,7 @@ Updated: 2026-12-24 00:40 CET
     - DFlash2: **`396.37 tok/s`** `copy_edit` (`19.24 ms/rd`), **`261.74 tok/s`** `code_nothink` (`17.75 ms/rd`), **`211.60 tok/s`** `code_think` (`17.76 ms/rd`), **`162.23 tok/s`** `reasoning_think` (`18.00 ms/rd`).
     - Batched decode: **`348.3`** (`bsz=4`), **`625.6`** (`bsz=8`), **`1,104.2 agg tok/s`** (`bsz=16`, `69.0/user`, `2.97x` Stage D).
     - Prefill (`2048` tok): **`7,829.9 tok/s`** (`46.66 TOPS`).
-  - Docs PR #4 on `jraw95/r9700-fitq2` (`docs/stage-f-ecc-off-benchmarks`) updates `docs/qwen4-fitq2-benchmarks.md`, `README.md`, `HANDOVER.md`, and adds `docs/step2-hip-graph-and-ple-plan.md`.
+  - Docs updated across `README.md`, `docs/qwen4-fitq2-benchmarks.md`, and `HANDOVER.md`.
 
 ## Next Optional Steps
 - Quantize the 5-layer FP16 DFlash2 drafter (790 MB -> ~200–400 MB) to cut draft pass time from `~1.7 ms` to `~0.8 ms`.

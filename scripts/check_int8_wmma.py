@@ -9,28 +9,39 @@ and reports VGPR scratch spills per matched kernel symbol.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
+import site
 import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-DEFAULT_ROCM_LLVM_BIN = Path(
-    "/home/jrmint/.local/opt/exllamav3-glimmer/.venv/lib/python3.12/"
-    "site-packages/_rocm_sdk_devel/llvm/bin"
-)
+
+def _candidate_llvm_bins() -> list[Path]:
+    cands: list[Path] = []
+    for env_var, suffix in (("ROCM_LLVM_BIN", ""), ("ROCM_PATH", "llvm/bin"), ("ROCM_HOME", "llvm/bin")):
+        val = os.environ.get(env_var)
+        if val:
+            cands.append(Path(val) / suffix if suffix else Path(val))
+    for sp in (*site.getsitepackages(), site.getusersitepackages()):
+        if sp:
+            cands.append(Path(sp) / "_rocm_sdk_devel" / "llvm" / "bin")
+    cands.append(Path("/opt/rocm/llvm/bin"))
+    return cands
 
 
 def find_tool(name: str) -> str:
-    preferred = DEFAULT_ROCM_LLVM_BIN / name
-    if preferred.is_file():
-        return str(preferred)
+    for d in _candidate_llvm_bins():
+        preferred = d / name
+        if preferred.is_file():
+            return str(preferred)
     found = shutil.which(name)
     if found:
         return found
-    raise FileNotFoundError(f"Could not find {name} (checked {preferred} and PATH)")
+    raise FileNotFoundError(f"Could not find {name} (checked ROCM_LLVM_BIN, ROCM_PATH, site-packages, /opt/rocm/llvm/bin, and PATH)")
 
 
 def _unbundle_one(bundler: str, bundle_path: Path, td: Path, idx: int) -> list[Path]:

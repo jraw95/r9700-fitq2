@@ -1,11 +1,11 @@
 # Qwen4-35B-A3B-FITQ2-4bpw End-to-End R9700 Benchmarks
 
-Date: 2026-12-23
-Hardware: AMD Radeon AI PRO R9700 (`gfx1201`, 29.86 GiB VRAM), `mint-k12` (30.1 GiB RAM, no swap)
-Measured R9700 hardware roofs: **551 GB/s** VRAM read, **335 Int8 TOPS** (`v_wmma_i32_16x16x16_iu8`), **3.2 us** min dependent launch
+Date: 2026-12-24
+Hardware: AMD Radeon AI PRO R9700 (`gfx1201`, 29.86 GiB ECC-on / 31.86 GiB ECC-off), 30.1 GiB zero-swap RAM
+Measured R9700 hardware roofs: **551 GB/s** (ECC-on) / **628.7 GB/s** (ECC-off) VRAM read, **335 Int8 TOPS** (`v_wmma_i32_16x16x16_iu8`), **3.2 us** min dependent launch
 Checkpoint: `wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw` (41.49 GB across 11 shards; 20.48 GB PLE n-gram tables streamed from NVMe)
-Runtime: `jraw95/exllamav3` branch `fitq2/stage-e-dflash2` (PR #5 stacked on merged `fitq2/stage-c-qwen4` / Stage D), `EXL3_EXPANDABLE_SEGMENTS=0`, `EXL3_GRAPHS=0`, `EXL3_FITQ2_STRICT_INT8=1`
-Draft model (Stage E): `incoai/Qwen4-35B-A3B-DFlash2` (`num_draft_tokens=7`, `hybrid_draft_tokens=15`, `sparse_draft_head=8192`)
+Runtime: `jraw95/exllamav3` branch `fitq2/stage-c-qwen4` (`c37c3623`, Stages A–F merged), `EXL3_EXPANDABLE_SEGMENTS=0`, `EXL3_GRAPHS=0`, `EXL3_FITQ2_STRICT_INT8=1`
+Draft model: `incoai/Qwen4-35B-A3B-DFlash2` (`num_draft_tokens=7`, `sparse_draft_head=8192`)
 
 ## Decision & Roofline Framing
 
@@ -104,15 +104,6 @@ Static `num_draft_tokens=7, hybrid_draft_tokens=15` is recommended over `--dynam
 | `bsz=4` | 233.3 tok/s (58.3/user) | **296.0 tok/s** (13.52 ms, 73.99/user) | **307.4 tok/s** (13.01 ms, 76.85/user) | **1.27-1.32x** |
 | `bsz=8` | 341.8 tok/s (42.7/user) | **519.9 tok/s** (15.39 ms, 64.99/user) | **535.8 tok/s** (14.93 ms, 66.98/user) | **1.52-1.57x** |
 | `bsz=16` | 371.2 tok/s (23.2/user) | **919.9 tok/s** (17.39 ms, 57.50/user) | **934.8 tok/s** (17.12 ms, 58.42/user) | **2.48-2.52x** |
-
-### Cross-Engine R9700 Qwen4-35B-A3B Leaderboard (ECC-on, 551 GB/s roof)
-
-| Engine & quantization | VRAM | `copy_edit` | `code_nothink` | `code_think` | `reasoning` | `prefill 2048` | `bsz=16` batched |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **FitQ 2.0 4bpw + DFlash2 (ours, Stage E)** | **19.48 GiB** | **353.2 tok/s** | **240.6 tok/s** | **183.1 tok/s** | **150.6 tok/s** | **7,081 tok/s** | **919.9 tok/s** |
-| RedShift 6bpw Turbo + DFlash2 | 28.2 GiB | — | 224.2 tok/s | 173.0 tok/s | 140.9 tok/s | 4,053 tok/s | — |
-| Patched `llama.cpp` Vulkan `UD-Q3_K_XL` + DFlash2 | 19.0-24.3 GiB | — | 197.0 tok/s | 145.2 tok/s | — | 2,726-2,972 tok/s | — |
-| `EXL3-HIP` 3bpw C++20 + MTP | 14.8 GiB | — | 175.9 tok/s | 164.1 tok/s | 139.3 tok/s | — | — |
 
 ## Stage F: ECC-Off (`628.7 GB/s`), Single-Launch `GatedResidual`, Fused `GatedDeltaNet`, & Safe Draft HIP Graph (`fitq2/stage-f-perf`, PR #6)
 
