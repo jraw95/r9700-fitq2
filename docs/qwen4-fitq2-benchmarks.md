@@ -131,13 +131,16 @@ Stage F combines the Opus 5.6-audited Step 2 generator/draft/PLE wins with Step 
 
 ### Verified LocalMaxxing Suite (`lmx v0.1.69`, 1,536 Output Tokens, `temp=0`, 32K Context)
 
-Measured via [`scripts/lmx_exl3_server.py`](../scripts/lmx_exl3_server.py) and [`scripts/run_localmaxxing_stage_f.py`](../scripts/run_localmaxxing_stage_f.py) (`batchSize=1`, `concurrency=1`, `warmup=1`, `iterations=3`, `num_draft_tokens=7`, `sparse_draft_head=8192`, `EXL3_FITQ2_STRICT_INT8=1`, `EXL3_FITQ2_A16_MIN_BITS=5`, `EXL3_ROCM_DRAFT_GRAPH=1`). Zero A16 fallbacks across `46,151,606` Int8 dispatches and `4,916` `DraftHipGraphCache` hits (`1` capture, `0` declines/fallbacks/invalidations).
+Measured via [`scripts/lmx_exl3_server.py`](../scripts/lmx_exl3_server.py) (`batchSize=1`, `concurrency=1`, `warmup=1`, `iterations=3`, `num_draft_tokens=7`, `sparse_draft_head=8192`, `EXL3_FITQ2_STRICT_INT8=1`, `EXL3_FITQ2_A16_MIN_BITS=5`, `EXL3_ROCM_DRAFT_GRAPH=1`). Zero A16 fallbacks and zero graph declines/fallbacks.
 
-| Canonical Prompt | Thinking | Output tok/s (p50) | Prefill tok/s | TTFT (ms) | Accept Rate | Tok/Round | Peak VRAM | Verified Submission ID |
+| Stage & Canonical Prompt | Thinking | Output tok/s (p50) | Prefill tok/s | TTFT (ms) | Accept Rate | Tok/Round | Peak VRAM | Verified Submission ID |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `code-v1` | on | **213.7** | 2,255.1 | 104.4 | 42.5% (1,149/2,707) | 3.969 | 22.72 GB | `cmy0rwbx200d9mj01p18klz72` |
-| `reasoning-v1` | on | **183.9** | 1,796.1 | 168.7 | 35.8% (1,098/3,064) | 3.507 | 22.72 GB | `cmy0rwc7100dcmj01gqrvkmor` |
-| `code-v1` | off | **225.5** | 2,316.7 | 104.9 | 46.5% (1,175/2,529) | 4.255 | 22.72 GB | `cmy0rwcgx00dfmj01n8pw2hrt` |
+| **Stage G (`plain8_split` DFlash2 + `fq3p5`/`fq6` verify)** `code-v1` | **on** | **230.9** | 2,317.7 | 102.8 | 42.6% (1,150/2,700) | 3.979 | 22.62 GB | `cmy0uadwu00dxmj01srj6r5zd` |
+| **Stage G (`plain8_split` DFlash2 + `fq3p5`/`fq6` verify)** `reasoning-v1` | **on** | **234.9** | 1,813.0 | 167.7 | 44.3% (1,161/2,623) | 4.096 | 22.62 GB | `cmy0uae7m00e0mj015czl2t4o` |
+| **Stage G (`plain8_split` DFlash2 + `fq3p5`/`fq6` verify)** `code-v1` | off | **242.5** | 2,350.4 | 103.3 | 48.6% (1,172/2,410) | 4.220 | 22.62 GB | `cmy0uaei300e3mj010yzaufpv` |
+| Stage F (BF16 DFlash2) `code-v1` | on | 213.7 | 2,255.1 | 104.4 | 42.5% (1,149/2,707) | 3.969 | 22.72 GB | `cmy0rwbx200d9mj01p18klz72` |
+| Stage F (BF16 DFlash2) `reasoning-v1` | on | 183.9 | 1,796.1 | 168.7 | 35.8% (1,098/3,064) | 3.507 | 22.72 GB | `cmy0rwc7100dcmj01gqrvkmor` |
+| Stage F (BF16 DFlash2) `code-v1` | off | 225.5 | 2,316.7 | 104.9 | 46.5% (1,175/2,529) | 4.255 | 22.72 GB | `cmy0rwcgx00dfmj01n8pw2hrt` |
 
 ## Key Bug Found & Fixed During Stage C Qualification
 

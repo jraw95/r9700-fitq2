@@ -1,0 +1,165 @@
+{
+  "backend": "rocm",
+  "batchSize": 1,
+  "benchmarkMode": "remote",
+  "contextLength": 32768,
+  "engineBuild": "R9700 FitQ 2.0 Stage G (70499640) ROCm gfx1201 Int8 WMMA + fq3p5/fq6 verify + plain8 split-byte DFlash2 + DraftHipGraphCache",
+  "engineCommit": "70499640",
+  "engineFlags": {
+    "canonicalPromptId": "code-v1",
+    "commandSnippet": "EXL3_EXPANDABLE_SEGMENTS=0 EXL3_GRAPHS=0 EXL3_FITQ2_STRICT_INT8=1 EXL3_FITQ2_A16_MIN_BITS=5 EXL3_GR_ROCM_FUSED=1 EXL3_GDN_ROCM_FUSED=1 EXL3_ROCM_DRAFT_GRAPH=1 EXL3_DFLASH2_QUANT=plain8_split python3 lmx_exl3_server.py --model wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw --draft incoai/Qwen4-35B-A3B-DFlash2 --max-cache 32768 --num-draft-tokens 7 --sparse-head 8192 --dflash2-quant plain8_split",
+    "concurrency": 1,
+    "extraFlags": "thinking=on, strict_int8=1, a16_min_bits=5, gr_fused=1, gdn_fused=1, draft_graph=1, dflash2_quant=plain8_split, sparse_draft_head=8192, ecc=off",
+    "flashAttn": true,
+    "iterations": 3,
+    "kvCacheDtype": "fp16",
+    "maxTokens": 1536,
+    "mode": "remote",
+    "prefixCacheBust": "leading_nonce_per_request",
+    "promptFile": "",
+    "promptSource": "canonical:code-v1",
+    "servedModel": "Qwen4-35B-A3B-FITQ2-4bpw",
+    "servedModelSource": "explicit",
+    "specAcceptanceRate": 0.4259,
+    "specAcceptedTokens": 1150,
+    "specDecoding": true,
+    "specDraftModel": "incoai/Qwen4-35B-A3B-DFlash2",
+    "specDraftTokens": 2700,
+    "specMeanAcceptedLength": 3.979,
+    "specMethod": "DFlash2",
+    "specNumTokens": 7,
+    "stream": true,
+    "timeoutSeconds": 600,
+    "warmup": 1
+  },
+  "engineName": "exllamav3",
+  "engineRepository": "https://github.com/jraw95/r9700-fitq2",
+  "engineTimingsRaw": {
+    "timings": {
+      "cache_n": 0,
+      "draft_n": 2555,
+      "draft_n_accepted": 1171,
+      "predicted_ms": 6389.029,
+      "predicted_n": 1536,
+      "predicted_per_second": 240.256,
+      "prompt_ms": 101.384,
+      "prompt_n": 242,
+      "prompt_per_second": 2386.955
+    },
+    "usage": {
+      "completion_tokens": 1536,
+      "completion_tokens_details": {
+        "reasoning_tokens": 1536
+      },
+      "prompt_tokens": 242,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 1778
+    }
+  },
+  "engineVersion": "1.7.5+fitq2.stage-g",
+  "hardware": {
+    "cpu": "AMD Ryzen 7 H 255",
+    "gpuCount": 1,
+    "gpuName": "AMD Radeon AI PRO R9700",
+    "hwClass": "DISCRETE_GPU",
+    "os": "Linux Mint 22.3",
+    "ramGb": 32,
+    "vramGb": 32
+  },
+  "hfId": "Qwen/Qwen4-35B-A3B",
+  "id": "cmy0uadwu00dxmj01srj6r5zd",
+  "metricSource": "remote_endpoint",
+  "modelRevision": "main",
+  "notes": "Quantized checkpoint: wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw. Repo: https://github.com/jraw95/r9700-fitq2. Measured 2026-12-24 on 1x AMD Radeon AI PRO R9700 32 GB (gfx1201, ECC off, 31.86 GiB VRAM, 628.7 GB/s measured read roof). Stage G (70499640): native FitQ 2.0 Int8 WMMA (strict_int8=1, a16_min_bits=5, 0 A16 fallbacks), fq3p5/fq6 register-pinned verify, fused GatedResidual \u0026 GDN, on-the-fly plain8 split-byte Int8 WMMA DFlash2 drafter (k=7, sparse_draft_head=8192, fused QKV/gate+up, HIP-graph-safe Fitq2GemvPlan + DraftHipGraphCache). Canonical code-v1, thinking=on, batchSize=1, temp=0, max_tokens=1536, warmup=1, iters=3. Peak VRAM 21.07 GiB (22.62 GB). 100% lossless exact greedy verification.",
+  "outputSample": "Thinking Process:\n\n1.  **An the Request:**\n    *   **Tool Name:** `logtally`\n    *   **Language:** Python (Standard library only).\n    *   **Input:** Newline-delimited JSON (NDJSON) from stdin.\n    *   **Fields:** `ts` (ISO-8601), `level` (DEBUG, INFO, WARN, ERROR), `service` (string), `latency_ms` (optional number).\n    *   **Output:** Per service: count by level, p50, p95 of `latency_ms`.\n    *   **Error Handling:** Count malformed lines, report at the end, never crash.\n    *   **CLI Flag:** `--since \u003cISO timestamp\u003e` to drop earlier records.\n    *   **Post-code requirements:**\n        *   2-3 sentences explaining percentile computation and the choice of method.\n        *   List 3 edge cases for unit testing.\n\n2.  **Design the Python Script (`logtally`):**\n    *   *Imports:* `sys`, `json`, `argparse`, `datetime`, `statistics` (maybe, but manual percentile is safer for exact definitions, or `statistics.quantiles`). Let's use `statistics.quantiles` or a simple interpolation method. Actually, standard library `statistics.quantiles(data, n=20, method='inclusive')` gives p5 and p95. Wait, p50 and p95. `n=20` gives 19 cut points. `quantiles(data, n=20, method='inclusive')` -\u003e index 9 is p50, index 18 is p95. Let's write a simple percentile function to be explicit and avoid `statistics.quantiles` quirks with small datasets.\n    *   *Argument Parsing:* `argparse.ArgumentParser`. Add `--since` argument.\n    *   *Data Structures:*\n        *   `services = defaultdict(lambda: {'levels': defaultdict(int), 'latencies': []})`\n        *   `malformed_count = 0`\n    *   *Processing Loop:*\n        *   Iterate over `sys.stdin`.\n        *   Strip whitespace. Skip empty lines (or count as malformed? Usually skip empty lines).\n        *   `json.loads(line)`. Catch `json.JSONDecodeError`.\n        *   Validate fields: `ts`, `level`, `service`. Catch `KeyError`, `TypeError`.\n        *   Parse `ts` using `datetime.fromisoformat`. Catch `Value\n…\n       *   Update `services[service]['levels'][level] += 1`.\n        *   If `latency_ms` in record, append to `services[service]['latencies']`.\n    *   *Output:*\n        *   Iterate over `services`.\n        *   Print service name.\n        *   Print level counts.\n        *   Calculate p50 and p95 if latencies exist.\n        *   Print malformed count.\n\n3.  **Refining Percentile Calculation:**\n    *   Nearest-rank method is standard and simple: `index = ceil(P/100 * N) - 1`.\n    *   Let's sort the latencies.\n    *   `def percentile(data, p):`\n        *   `if not data: return None`\n        *   `data.sort()`\n        *   `k = (p / 100) * (len(data) - 1)`\n        *   `f = math.floor(k)`\n        *   `c = math.ceil(k)`\n        *   `return data[f] + (data[c] - data[f]) * (k - f)` (Linear interpolation, standard in numpy/pandas).\n        *   Wait, the prompt says \"explain how you computed percentiles and why you chose that method\". Linear inter\n…\n it is, \n                    # or treat invalid as malformed. Let's just tally it.\n                    pass\n                    \n                ts_dt = datetime.fromisoformat(ts_str)\n                \n                if since_dt and ts_dt \u003c since_dt:\n                    continue\n                    \n                stats[service][\"levels\"][level] += 1\n                \n                if \"latency_ms\" in record and isinstance(record[\"latency_ms\"], (int, float)):\n                    stats[service][\"latencies\"].append(float(record[\"latency_ms\"]))\n                    \n            except Exception:\n                malformed += 1\n\n        for service, data in stats.items():\n            print(f\"Service: {service}\")\n            print(\"  Levels:\")\n            for lvl, count in sorted(data[\"levels\"].items()):\n                print(f\"    {lvl}: {count}\")\n            \n            p50 = get_percentile(data[\"latencies\"], 50)\n            p95 = get_percentile(data[\"latencies\"], 95)\n            print(\" ",
+  "outputSha256": "362f7f09c3a461a252f8948c96b222fd96541ad836db76a5483e4138d882e2cc",
+  "outputText": "Thinking Process:\n\n1.  **An the Request:**\n    *   **Tool Name:** `logtally`\n    *   **Language:** Python (Standard library only).\n    *   **Input:** Newline-delimited JSON (NDJSON) from stdin.\n    *   **Fields:** `ts` (ISO-8601), `level` (DEBUG, INFO, WARN, ERROR), `service` (string), `latency_ms` (optional number).\n    *   **Output:** Per service: count by level, p50, p95 of `latency_ms`.\n    *   **Error Handling:** Count malformed lines, report at the end, never crash.\n    *   **CLI Flag:** `--since \u003cISO timestamp\u003e` to drop earlier records.\n    *   **Post-code requirements:**\n        *   2-3 sentences explaining percentile computation and the choice of method.\n        *   List 3 edge cases for unit testing.\n\n2.  **Design the Python Script (`logtally`):**\n    *   *Imports:* `sys`, `json`, `argparse`, `datetime`, `statistics` (maybe, but manual percentile is safer for exact definitions, or `statistics.quantiles`). Let's use `statistics.quantiles` or a simple interpolation method. Actually, standard library `statistics.quantiles(data, n=20, method='inclusive')` gives p5 and p95. Wait, p50 and p95. `n=20` gives 19 cut points. `quantiles(data, n=20, method='inclusive')` -\u003e index 9 is p50, index 18 is p95. Let's write a simple percentile function to be explicit and avoid `statistics.quantiles` quirks with small datasets.\n    *   *Argument Parsing:* `argparse.ArgumentParser`. Add `--since` argument.\n    *   *Data Structures:*\n        *   `services = defaultdict(lambda: {'levels': defaultdict(int), 'latencies': []})`\n        *   `malformed_count = 0`\n    *   *Processing Loop:*\n        *   Iterate over `sys.stdin`.\n        *   Strip whitespace. Skip empty lines (or count as malformed? Usually skip empty lines).\n        *   `json.loads(line)`. Catch `json.JSONDecodeError`.\n        *   Validate fields: `ts`, `level`, `service`. Catch `KeyError`, `TypeError`.\n        *   Parse `ts` using `datetime.fromisoformat`. Catch `ValueError`.\n        *   If `--since` is provided, compare `ts` with `since_dt`. If `ts \u003c since_dt`, skip.\n        *   Update `services[service]['levels'][level] += 1`.\n        *   If `latency_ms` in record, append to `services[service]['latencies']`.\n    *   *Output:*\n        *   Iterate over `services`.\n        *   Print service name.\n        *   Print level counts.\n        *   Calculate p50 and p95 if latencies exist.\n        *   Print malformed count.\n\n3.  **Refining Percentile Calculation:**\n    *   Nearest-rank method is standard and simple: `index = ceil(P/100 * N) - 1`.\n    *   Let's sort the latencies.\n    *   `def percentile(data, p):`\n        *   `if not data: return None`\n        *   `data.sort()`\n        *   `k = (p / 100) * (len(data) - 1)`\n        *   `f = math.floor(k)`\n        *   `c = math.ceil(k)`\n        *   `return data[f] + (data[c] - data[f]) * (k - f)` (Linear interpolation, standard in numpy/pandas).\n        *   Wait, the prompt says \"explain how you computed percentiles and why you chose that method\". Linear interpolation is a good choice because it provides a smooth estimate and matches standard tools like NumPy.\n\n4.  **Drafting the Code:**\n    ```python\n    #!/usr/bin/env python3\n    import sys\n    import json\n    import argparse\n    import math\n    from datetime import datetime\n    from collections import defaultdict\n\n    def parse_args():\n        parser = argparse.ArgumentParser(description=\"Tally JSON logs by service.\")\n        parser.add_argument(\"--since\", type=str, help=\"ISO-8601 timestamp to filter logs\")\n        return parser.parse_args()\n\n    def get_percentile(data, p):\n        if not data:\n            return None\n        data = sorted(data)\n        k = (p / 100.0) * (len(data) - 1)\n        f = math.floor(k)\n        c = math.ceil(k)\n        if f == c:\n            return float(data[f])\n        d0 = data[f] * (c - k)\n        d1 = data[c] * (k - f)\n        return d0 + d1\n\n    def main():\n        args = parse_args()\n        since_dt = None\n        if args.since:\n            try:\n                since_dt = datetime.fromisoformat(args.since)\n            except ValueError:\n                print(f\"Error: Invalid --since timestamp: {args.since}\", file=sys.stderr)\n                sys.exit(1)\n\n        stats = defaultdict(lambda: {\"levels\": defaultdict(int), \"latencies\": []})\n        malformed = 0\n\n        for line in sys.stdin:\n            line = line.strip()\n            if not line:\n                continue\n            \n            try:\n                record = json.loads(line)\n                if not isinstance(record, dict):\n                    raise ValueError(\"Not a JSON object\")\n                \n                ts_str = record[\"ts\"]\n                level = record[\"level\"]\n                service = record[\"service\"]\n                \n                # Basic validation\n                if level not in (\"DEBUG\", \"INFO\", \"WARN\", \"ERROR\"):\n                    # The prompt says level is one of these, but we can just tally whatever it is, \n                    # or treat invalid as malformed. Let's just tally it.\n                    pass\n                    \n                ts_dt = datetime.fromisoformat(ts_str)\n                \n                if since_dt and ts_dt \u003c since_dt:\n                    continue\n                    \n                stats[service][\"levels\"][level] += 1\n                \n                if \"latency_ms\" in record and isinstance(record[\"latency_ms\"], (int, float)):\n                    stats[service][\"latencies\"].append(float(record[\"latency_ms\"]))\n                    \n            except Exception:\n                malformed += 1\n\n        for service, data in stats.items():\n            print(f\"Service: {service}\")\n            print(\"  Levels:\")\n            for lvl, count in sorted(data[\"levels\"].items()):\n                print(f\"    {lvl}: {count}\")\n            \n            p50 = get_percentile(data[\"latencies\"], 50)\n            p95 = get_percentile(data[\"latencies\"], 95)\n            print(\" ",
+  "outputTokens": 1536,
+  "peakVramGb": 22.6236,
+  "prefillTokens": 0,
+  "prompt": "Implement a small command-line tool in Python called `logtally`.\n\nRequirements:\n- It reads newline-delimited JSON log records from stdin. Each record has `ts` (ISO-8601 string), `level` (one of DEBUG, INFO, WARN, ERROR), `service` (string), and optional `latency_ms` (number).\n- It prints, per service, the count of records by level and the p50 and p95 of `latency_ms` (ignore records without latency).\n- Malformed lines must be counted and reported at the end, never crash the program.\n- Support a `--since \u003cISO timestamp\u003e` flag that drops earlier records.\n- Use only the standard library.\n\nAfter the code, explain in two or three sentences how you computed percentiles and why you chose that method, then list three edge cases a unit test suite should cover.",
+  "promptSample": "[LocalMaxxing cache-bust nonce: 08c830323c05af56a15f98318d192305]\nImplement a small command-line tool in Python called `logtally`.\n\nRequirements:\n- It reads newline-delimited JSON log records from stdin. Each record has `ts` (ISO-8601 string), `level` (one of DEBUG, INFO, WARN, ERROR), `service` (string), and optional `latency_ms` (number).\n- It prints, per service, the count of records by level and the p50 and p95 of `latency_ms` (ignore records without latency).\n- Malformed lines must be counted and reported at the end, never crash the program.\n- Support a `--since \u003cISO timestamp\u003e` flag that drops earlier records.\n- Use only the standard library.\n\nAfter the code, explain in two or three sentences how you computed percentiles and why you chose that method, then list three edge cases a unit test suite should cover.",
+  "promptSha256": "a737db738bd4e37881d1737f8dc51cae0295eff9ece6551d39826ce8ed43a690",
+  "promptTokens": 240,
+  "provenance": {
+    "benchmarkMode": "remote",
+    "cli": "localmaxxing-go",
+    "createdAt": "2026-12-24T00:35:21Z",
+    "metricSource": "remote_endpoint",
+    "timingSource": "client_observed_http",
+    "ttftSource": "stream_first_token"
+  },
+  "quantization": "FITQ2-4bpw",
+  "sampleStats": {
+    "tokSOut": {
+      "count": 3,
+      "max": 240.3,
+      "mean": 227.07,
+      "min": 210,
+      "p50": 230.9,
+      "stddev": 15.51
+    },
+    "tokSTotal": {
+      "count": 3,
+      "max": 273.9,
+      "mean": 258.67,
+      "min": 239.3,
+      "p50": 262.8,
+      "stddev": 17.67
+    },
+    "ttftMs": {
+      "count": 3,
+      "max": 111,
+      "mean": 105.49,
+      "min": 102.69,
+      "p50": 102.78,
+      "stddev": 4.77
+    }
+  },
+  "samples": [
+    {
+      "iteration": 1,
+      "outputTokens": 1536,
+      "promptTokens": 240,
+      "request": 1,
+      "tokSOut": 210,
+      "tokSPrefill": 2162.2,
+      "ttftMs": 111
+    },
+    {
+      "iteration": 2,
+      "outputTokens": 1536,
+      "promptTokens": 238,
+      "request": 1,
+      "tokSOut": 230.9,
+      "tokSPrefill": 2317.7,
+      "ttftMs": 102.69
+    },
+    {
+      "iteration": 3,
+      "outputTokens": 1536,
+      "promptTokens": 242,
+      "request": 1,
+      "tokSOut": 240.3,
+      "tokSPrefill": 2354.5,
+      "ttftMs": 102.78
+    }
+  ],
+  "submissionId": "cmy0uadwu00dxmj01srj6r5zd",
+  "submissionStatus": "approved",
+  "submittedAt": "2026-12-24T00:44:42.606Z",
+  "timingSource": "client_observed_http",
+  "tokSOut": 230.9,
+  "tokSOutSource": "inter_token",
+  "tokSPrefill": 2317.7,
+  "tokSPrefillSource": "estimated_from_ttft",
+  "tokSTotal": 262.8,
+  "tokenSources": {
+    "output": "endpoint_usage",
+    "prompt": "endpoint_usage"
+  },
+  "ttftMs": 102.78,
+  "ttftSource": "stream_first_token"
+}

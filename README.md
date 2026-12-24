@@ -35,15 +35,15 @@ Measured on `mint-k12` (AMD Radeon AI PRO R9700 32 GB, ECC-on measured roof `551
 
 ## Verified LocalMaxxing Benchmarks (`lmx v0.1.69`, `1,536` Output Tokens, `temp=0`)
 
-Official remote OpenAI SSE runs (`batchSize=1`, `concurrency=1`, `warmup=1`, `iterations=3`, `32K` context, `0` A16 fallbacks across `46.15M` Int8 dispatches, `4,916` `DraftHipGraphCache` hits, 100% lossless exact greedy verification). Prior RedShift and EXL3-HIP receipts were recorded with ECC on.
+Official remote OpenAI SSE runs (`batchSize=1`, `concurrency=1`, `warmup=1`, `iterations=3`, `32K` context, `0` A16 fallbacks, `DraftHipGraphCache` enabled, 100% lossless exact greedy verification). Prior RedShift and EXL3-HIP receipts were recorded with ECC on.
 
-| Canonical Prompt | Thinking | FitQ 2.0 4bpw Stage F (ECC-off) | RedShift 6bpw + FLy (ECC-on) | EXL3-HIP 3bpw + MTP (ECC-on) | Prefill / TTFT | Peak VRAM | LocalMaxxing Verified ID |
-|---|---|---:|---:|---:|---:|---:|---|
-| `code-v1` | **high (on)** | **213.7 tok/s** | 173.0 tok/s (+23.5%) | 164.1 tok/s (+30.2%) | 2,255 tok/s / 104.4 ms | **22.72 GB** | `cmy0rwbx200d9mj01p18klz72` |
-| `reasoning-v1` | **high (on)** | **183.9 tok/s** | 140.9 tok/s (+30.5%) | 139.3 tok/s (+32.0%) | 1,796 tok/s / 168.7 ms | **22.72 GB** | `cmy0rwc7100dcmj01gqrvkmor` |
-| `code-v1` | off | **225.5 tok/s** | 224.2 tok/s (+0.6%) | 175.9 tok/s (+28.2%) | 2,317 tok/s / 104.9 ms | **22.72 GB** | `cmy0rwcgx00dfmj01n8pw2hrt` |
+| Canonical Prompt | Thinking | **FitQ 2.0 Stage G (`plain8_split` DFlash2)** | FitQ 2.0 Stage F (BF16 DFlash2) | RedShift 6bpw + FLy (ECC-on) | EXL3-HIP 3bpw + MTP (ECC-on) | Stage G Prefill / TTFT | Stage G Peak VRAM | Stage G Verified ID |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `code-v1` | **high (on)** | **230.9 tok/s** | 213.7 tok/s | 173.0 tok/s (+33.5%) | 164.1 tok/s (+40.7%) | 2,318 tok/s / 102.8 ms | **22.62 GB** | `cmy0uadwu00dxmj01srj6r5zd` |
+| `reasoning-v1` | **high (on)** | **234.9 tok/s** | 183.9 tok/s | 140.9 tok/s (+66.7%) | 139.3 tok/s (+68.6%) | 1,813 tok/s / 167.7 ms | **22.62 GB** | `cmy0uae7m00e0mj015czl2t4o` |
+| `code-v1` | off | **242.5 tok/s** | 225.5 tok/s | 224.2 tok/s (+8.2%) | 175.9 tok/s (+37.9%) | 2,350 tok/s / 103.3 ms | **22.62 GB** | `cmy0uaei300e3mj010yzaufpv` |
 
-Clean payloads and server dry-run receipts live in [`receipts/localmaxxing-fitq2-stage-f-20261224/`](receipts/localmaxxing-fitq2-stage-f-20261224/), produced with [`scripts/lmx_exl3_server.py`](scripts/lmx_exl3_server.py) and [`scripts/run_localmaxxing_stage_f.py`](scripts/run_localmaxxing_stage_f.py).
+Clean payloads live in [`receipts/localmaxxing-fitq2-stage-g-20261224/`](receipts/localmaxxing-fitq2-stage-g-20261224/) and [`receipts/localmaxxing-fitq2-stage-f-20261224/`](receipts/localmaxxing-fitq2-stage-f-20261224/), produced with [`scripts/lmx_exl3_server.py`](scripts/lmx_exl3_server.py) and [`scripts/run_localmaxxing_stage_f.py`](scripts/run_localmaxxing_stage_f.py).
 
 ## Project Roadmap & Checklist
 
