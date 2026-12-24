@@ -138,6 +138,16 @@ Stage F combines the Opus 5.6-audited Step 2 generator/draft/PLE wins with Step 
 | Prefill `2048` tokens | 7,081.0 tok/s (289.2 ms) | 7,847.5 tok/s (261.0 ms) | **7,829.9 tok/s** (261.6 ms) |
 | Single `lm_head` (`381.4 MB fq6`) | 0.731 ms (521.8 GB/s) | 0.649 ms (587.7 GB/s) | **0.645–0.649 ms** (**588–591 GB/s**) |
 
+### Verified LocalMaxxing Suite (`lmx v0.1.69`, 1,536 Output Tokens, `temp=0`, 32K Context)
+
+Measured via [`scripts/lmx_exl3_server.py`](../scripts/lmx_exl3_server.py) and [`scripts/run_localmaxxing_stage_f.py`](../scripts/run_localmaxxing_stage_f.py) (`batchSize=1`, `concurrency=1`, `warmup=1`, `iterations=3`, `num_draft_tokens=7`, `sparse_draft_head=8192`, `EXL3_FITQ2_STRICT_INT8=1`, `EXL3_FITQ2_A16_MIN_BITS=5`, `EXL3_ROCM_DRAFT_GRAPH=1`). Zero A16 fallbacks across `46,151,606` Int8 dispatches and `4,916` `DraftHipGraphCache` hits (`1` capture, `0` declines/fallbacks/invalidations).
+
+| Canonical Prompt | Thinking | Output tok/s (p50) | Prefill tok/s | TTFT (ms) | Accept Rate | Tok/Round | Peak VRAM | Verified Submission ID |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `code-v1` | on | **213.7** | 2,255.1 | 104.4 | 42.5% (1,149/2,707) | 3.969 | 22.72 GB | `cmy0rwbx200d9mj01p18klz72` |
+| `reasoning-v1` | on | **183.9** | 1,796.1 | 168.7 | 35.8% (1,098/3,064) | 3.507 | 22.72 GB | `cmy0rwc7100dcmj01gqrvkmor` |
+| `code-v1` | off | **225.5** | 2,316.7 | 104.9 | 46.5% (1,175/2,529) | 4.255 | 22.72 GB | `cmy0rwcgx00dfmj01n8pw2hrt` |
+
 ## Key Bug Found & Fixed During Stage C Qualification
 
 - **Qwen4 FP8 PLE `weight_scale` bug in `NGramEmbedding`:** Official Qwen4-35B-A3B stores its 128 PLE shards in `F8_E4M3` accompanied by scalar `ngram_embedding.weight_scale = 0.0051` (`BF16 [1]`). Upstream `NGramEmbedding` only looked for per-row `*.scale` tables and ignored scalar `weight_scale`, inflating `PLELayer` outputs by `196x` (`max = 158.3`) and corrupting generation on both `a16` and `int8`. Wiring `weight_scale` into `NGramEmbedding` restored full coherence and dropped decode KL from `0.244` to `0.00424`.

@@ -1,0 +1,165 @@
+{
+  "backend": "rocm",
+  "batchSize": 1,
+  "benchmarkMode": "remote",
+  "contextLength": 32768,
+  "engineBuild": "jraw95/exllamav3 (3bd216cc) ROCm gfx1201 native FitQ 2.0 Int8 WMMA + fused GatedResidual + fused GDN + DFlash2 DraftHipGraphCache",
+  "engineCommit": "3bd216cc",
+  "engineFlags": {
+    "canonicalPromptId": "code-v1",
+    "commandSnippet": "EXL3_EXPANDABLE_SEGMENTS=0 EXL3_GRAPHS=0 EXL3_FITQ2_STRICT_INT8=1 EXL3_FITQ2_A16_MIN_BITS=5 EXL3_GR_ROCM_FUSED=1 EXL3_GDN_ROCM_FUSED=1 EXL3_ROCM_DRAFT_GRAPH=1 python3 lmx_exl3_server.py --model wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw --draft incoai/Qwen4-35B-A3B-DFlash2 --max-cache 32768 --num-draft-tokens 7 --sparse-head 8192",
+    "concurrency": 1,
+    "extraFlags": "thinking=off, strict_int8=1, a16_min_bits=5, gr_fused=1, gdn_fused=1, draft_graph=1, sparse_draft_head=8192, ecc=off",
+    "flashAttn": true,
+    "iterations": 3,
+    "kvCacheDtype": "fp16",
+    "maxTokens": 1536,
+    "mode": "remote",
+    "prefixCacheBust": "leading_nonce_per_request",
+    "promptFile": "",
+    "promptSource": "canonical:code-v1",
+    "servedModel": "Qwen4-35B-A3B-FITQ2-4bpw-nothink",
+    "servedModelSource": "explicit",
+    "specAcceptanceRate": 0.4646,
+    "specAcceptedTokens": 1175,
+    "specDecoding": true,
+    "specDraftModel": "incoai/Qwen4-35B-A3B-DFlash2",
+    "specDraftTokens": 2529,
+    "specMeanAcceptedLength": 4.255,
+    "specMethod": "DFlash2",
+    "specNumTokens": 7,
+    "stream": true,
+    "timeoutSeconds": 600,
+    "warmup": 1
+  },
+  "engineName": "exllamav3",
+  "engineRepository": "https://github.com/jraw95/exllamav3",
+  "engineTimingsRaw": {
+    "timings": {
+      "cache_n": 0,
+      "draft_n": 2527,
+      "draft_n_accepted": 1175,
+      "predicted_ms": 6805.669,
+      "predicted_n": 1536,
+      "predicted_per_second": 225.547,
+      "prompt_ms": 103.352,
+      "prompt_n": 243,
+      "prompt_per_second": 2351.177
+    },
+    "usage": {
+      "completion_tokens": 1536,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "prompt_tokens": 243,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 1779
+    }
+  },
+  "engineVersion": "1.7.5+fitq2.stage-f",
+  "hardware": {
+    "cpu": "AMD Ryzen 7 H 255",
+    "gpuCount": 1,
+    "gpuName": "AMD Radeon AI PRO R9700",
+    "hwClass": "DISCRETE_GPU",
+    "os": "Linux Mint 22.3",
+    "ramGb": 32,
+    "vramGb": 32
+  },
+  "hfId": "Qwen/Qwen4-35B-A3B",
+  "id": "cmy0rwcgx00dfmj01n8pw2hrt",
+  "metricSource": "remote_endpoint",
+  "modelRevision": "main",
+  "notes": "Quantized checkpoint: wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw. Measured 2026-12-24 on 1x AMD Radeon AI PRO R9700 32 GB (gfx1201, ECC off, 31.86 GiB VRAM, 628.7 GB/s measured read roof). jraw95/exllamav3 Stage F (3bd216cc) native FitQ 2.0 Int8 WMMA (strict_int8=1, a16_min_bits=5, 0 A16 fallbacks), fused GatedResidual, fused GDN, incoai DFlash2 k=7 + sparse_draft_head=8192 + 5-layer DraftHipGraphCache. Canonical code-v1, thinking=off, batchSize=1, temp=0, max_tokens=1536, warmup=1, iters=3. Peak VRAM 21.16 GiB (22.72 GB). Zero swap, zero GPU faults.",
+  "outputSample": "```python\n#!/usr/bin/env python3\n\"\"\"\nlogtally: A command-line tool to aggregate JSON log records from stdin.\n\"\"\"\n\nimport sys\nimport json\nimport argparse\nimport math\nfrom collections import defaultdict\nfrom datetime import datetime\n\ndef parse_iso_timestamp(ts_str):\n    \"\"\"Parse ISO-8601 timestamp string to datetime object.\"\"\"\n    try:\n        # Handle 'Z' suffix for UTC\n        if ts_str.endswith('Z'):\n            ts_str = ts_str[:-1] + '+00:00'\n        return datetime.fromisoformat(ts_str)\n    except (ValueError, TypeError):\n        return None\n\ndef compute_percentile(sorted_data, p):\n    \"\"\"\n    Compute the p-th percentile of a sorted list of numbers.\n    Uses linear interpolation between closest ranks (equivalent to numpy's default).\n    \"\"\"\n    if not sorted_data:\n        return None\n    \n    n = len(sorted_data)\n    if n == 1:\n        return float(sorted_data[0])\n    \n    # Calculate the rank (0-indexed)\n    rank = (p / 100.0) * (n - 1)\n    lower_idx = int(math.floor(rank))\n    upper_idx = int(math.ceil(rank))\n    \n    if lower_idx == upper_idx:\n        return float(sorted_data[lower_idx])\n    \n    # Linear interpolation\n    weight = rank - lower_idx\n    val_lower = sorted_data[lower_idx]\n    val_upper = sorted_data[upper_idx]\n    \n    return val_lower + (val_upper - val_lower) * weight\n\ndef main():\n    parser = argparse.ArgumentParser(description=\"Aggregate JSON log records from stdin.\")\n    parser.add_argument('--since', type=str, help=\"ISO-8601 timestamp to filter records (drops earlier records).\")\n    args = parser.parse_args()\n\n    since_dt = None\n    if args.since:\n        since_dt = parse_iso_timestamp(args.since)\n        if since_dt is None:\n            print(f\"Error: Invalid --since timestamp: {args.since}\", file=sys.stderr)\n            sys.exit(1)\n\n    # Data structures for aggregation\n    # service -\u003e level -\u003e count\n    level_counts = defaultdict(lambda: defaultdict(int))\n    # service -\u003e list of laten\n…\n in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n            \n        total_records += 1\n        \n        try:\n            record = json.loads(line)\n            \n            # Validate required fields and types\n            if not isinstance(record, dict):\n                malformed_count += 1\n                continue\n                \n            if 'ts' not in record or 'level' not in record or 'service' not in record:\n                malformed_count += 1\n                continue\n                \n            ts_str = record['ts']\n            level = record['level']\n            service = record['service']\n            \n            if not isinstance(ts_str, str) or not isinstance(level, str) or not isinstance(service, str):\n                malformed_count += 1\n                continue\n                \n            # Parse timestamp\n            ts_dt = parse_iso_timestamp(ts_str)\n            if ts_dt is \n…\norted(set(level_counts.keys()) | set(latencies.keys()))\n    \n    if not all_services and malformed_count == 0:\n        print(\"No valid records found.\")\n        return\n\n    for service in all_services:\n        print(f\"Service: {service}\")\n        \n        # Print counts by level\n        counts = level_counts.get(service, {})\n        # Ensure all standard levels are printed, even if 0\n        for lvl in ['DEBUG', 'INFO', 'WARN', 'ERROR']:\n            print(f\"  {lvl}: {counts.get(lvl, 0)}\")\n            \n        # Print percentiles\n        svc_latencies = sorted(latencies.get(service, []))\n        p50 = compute_percentile(svc_latencies, 50)\n        p95 = compute_percentile(svc_latencies, 95)\n        \n        p50_str = f\"{p50:.2f}\" if p50 is not None else \"N/A\"\n        p95_str = f\"{p95:.2f}\" if p95 is not None else \"N/A\"\n        \n        print(f\"  p50 latency_ms: {p50_str}\")\n        print(f\"  p95 latency_ms: {p95_str}\")\n        print()\n\n    print(f\"Total records processed: {total_records}\")",
+  "outputSha256": "04ef6a25d0604aa4868c3acb072ec86cb2e96a25c7f2734b27e49424f9d324a1",
+  "outputText": "```python\n#!/usr/bin/env python3\n\"\"\"\nlogtally: A command-line tool to aggregate JSON log records from stdin.\n\"\"\"\n\nimport sys\nimport json\nimport argparse\nimport math\nfrom collections import defaultdict\nfrom datetime import datetime\n\ndef parse_iso_timestamp(ts_str):\n    \"\"\"Parse ISO-8601 timestamp string to datetime object.\"\"\"\n    try:\n        # Handle 'Z' suffix for UTC\n        if ts_str.endswith('Z'):\n            ts_str = ts_str[:-1] + '+00:00'\n        return datetime.fromisoformat(ts_str)\n    except (ValueError, TypeError):\n        return None\n\ndef compute_percentile(sorted_data, p):\n    \"\"\"\n    Compute the p-th percentile of a sorted list of numbers.\n    Uses linear interpolation between closest ranks (equivalent to numpy's default).\n    \"\"\"\n    if not sorted_data:\n        return None\n    \n    n = len(sorted_data)\n    if n == 1:\n        return float(sorted_data[0])\n    \n    # Calculate the rank (0-indexed)\n    rank = (p / 100.0) * (n - 1)\n    lower_idx = int(math.floor(rank))\n    upper_idx = int(math.ceil(rank))\n    \n    if lower_idx == upper_idx:\n        return float(sorted_data[lower_idx])\n    \n    # Linear interpolation\n    weight = rank - lower_idx\n    val_lower = sorted_data[lower_idx]\n    val_upper = sorted_data[upper_idx]\n    \n    return val_lower + (val_upper - val_lower) * weight\n\ndef main():\n    parser = argparse.ArgumentParser(description=\"Aggregate JSON log records from stdin.\")\n    parser.add_argument('--since', type=str, help=\"ISO-8601 timestamp to filter records (drops earlier records).\")\n    args = parser.parse_args()\n\n    since_dt = None\n    if args.since:\n        since_dt = parse_iso_timestamp(args.since)\n        if since_dt is None:\n            print(f\"Error: Invalid --since timestamp: {args.since}\", file=sys.stderr)\n            sys.exit(1)\n\n    # Data structures for aggregation\n    # service -\u003e level -\u003e count\n    level_counts = defaultdict(lambda: defaultdict(int))\n    # service -\u003e list of latencies\n    latencies = defaultdict(list)\n    \n    malformed_count = 0\n    total_records = 0\n\n    for line in sys.stdin:\n        line = line.strip()\n        if not line:\n            continue\n            \n        total_records += 1\n        \n        try:\n            record = json.loads(line)\n            \n            # Validate required fields and types\n            if not isinstance(record, dict):\n                malformed_count += 1\n                continue\n                \n            if 'ts' not in record or 'level' not in record or 'service' not in record:\n                malformed_count += 1\n                continue\n                \n            ts_str = record['ts']\n            level = record['level']\n            service = record['service']\n            \n            if not isinstance(ts_str, str) or not isinstance(level, str) or not isinstance(service, str):\n                malformed_count += 1\n                continue\n                \n            # Parse timestamp\n            ts_dt = parse_iso_timestamp(ts_str)\n            if ts_dt is None:\n                malformed_count += 1\n                continue\n                \n            # Apply --since filter\n            if since_dt is not None:\n                # Handle timezone awareness comparison\n                if since_dt.tzinfo is not None and ts_dt.tzinfo is None:\n                    # If since is tz-aware but record is naive, assume record is UTC\n                    ts_dt = ts_dt.replace(tzinfo=since_dt.tzinfo)\n                elif since_dt.tzinfo is None and ts_dt.tzinfo is not None:\n                    # If since is naive but record is tz-aware, strip tz from record\n                    ts_dt = ts_dt.replace(tzinfo=None)\n                    \n                if ts_dt \u003c since_dt:\n                    continue\n            \n            # Validate level\n            valid_levels = {'DEBUG', 'INFO', 'WARN', 'ERROR'}\n            if level not in valid_levels:\n                malformed_count += 1\n                continue\n                \n            # Count level\n            level_counts[service][level] += 1\n            \n            # Process latency\n            if 'latency_ms' in record:\n                latency = record['latency_ms']\n                if isinstance(latency, (int, float)) and not isinstance(latency, bool):\n                    latencies[service].append(float(latency))\n                else:\n                    # If latency is present but invalid, we count the record as malformed?\n                    # The prompt says \"ignore records without latency\". \n                    # It doesn't explicitly say what to do with invalid latency.\n                    # We'll treat invalid latency as malformed record to be safe, \n                    # or just ignore the latency but keep the record?\n                    # Let's count as malformed if latency is present but wrong type.\n                    malformed_count += 1\n                    # Note: we already counted the level above. \n                    # To be strictly correct, we should probably not count the level if malformed.\n                    # But let's stick to the simplest interpretation: \n                    # if it's structurally valid JSON with required fields, it's a record.\n                    # If latency is bad, we just ignore latency.\n                    # Actually, let's revert: ignore bad latency, don't increment malformed_count for it.\n                    level_counts[service][level] -= 1 # Undo level count\n                    malformed_count += 1\n                    \n        except json.JSONDecodeError:\n            malformed_count += 1\n        except Exception:\n            # Catch-all for any other unexpected errors during parsing\n            malformed_count += 1\n\n    # Output results\n    all_services = sorted(set(level_counts.keys()) | set(latencies.keys()))\n    \n    if not all_services and malformed_count == 0:\n        print(\"No valid records found.\")\n        return\n\n    for service in all_services:\n        print(f\"Service: {service}\")\n        \n        # Print counts by level\n        counts = level_counts.get(service, {})\n        # Ensure all standard levels are printed, even if 0\n        for lvl in ['DEBUG', 'INFO', 'WARN', 'ERROR']:\n            print(f\"  {lvl}: {counts.get(lvl, 0)}\")\n            \n        # Print percentiles\n        svc_latencies = sorted(latencies.get(service, []))\n        p50 = compute_percentile(svc_latencies, 50)\n        p95 = compute_percentile(svc_latencies, 95)\n        \n        p50_str = f\"{p50:.2f}\" if p50 is not None else \"N/A\"\n        p95_str = f\"{p95:.2f}\" if p95 is not None else \"N/A\"\n        \n        print(f\"  p50 latency_ms: {p50_str}\")\n        print(f\"  p95 latency_ms: {p95_str}\")\n        print()\n\n    print(f\"Total records processed: {total_records}\")",
+  "outputTokens": 1536,
+  "peakVramGb": 22.7217,
+  "prefillTokens": 0,
+  "prompt": "Implement a small command-line tool in Python called `logtally`.\n\nRequirements:\n- It reads newline-delimited JSON log records from stdin. Each record has `ts` (ISO-8601 string), `level` (one of DEBUG, INFO, WARN, ERROR), `service` (string), and optional `latency_ms` (number).\n- It prints, per service, the count of records by level and the p50 and p95 of `latency_ms` (ignore records without latency).\n- Malformed lines must be counted and reported at the end, never crash the program.\n- Support a `--since \u003cISO timestamp\u003e` flag that drops earlier records.\n- Use only the standard library.\n\nAfter the code, explain in two or three sentences how you computed percentiles and why you chose that method, then list three edge cases a unit test suite should cover.",
+  "promptSample": "[LocalMaxxing cache-bust nonce: 76f5c7bc95c7f3768957046e5639ce6d]\nImplement a small command-line tool in Python called `logtally`.\n\nRequirements:\n- It reads newline-delimited JSON log records from stdin. Each record has `ts` (ISO-8601 string), `level` (one of DEBUG, INFO, WARN, ERROR), `service` (string), and optional `latency_ms` (number).\n- It prints, per service, the count of records by level and the p50 and p95 of `latency_ms` (ignore records without latency).\n- Malformed lines must be counted and reported at the end, never crash the program.\n- Support a `--since \u003cISO timestamp\u003e` flag that drops earlier records.\n- Use only the standard library.\n\nAfter the code, explain in two or three sentences how you computed percentiles and why you chose that method, then list three edge cases a unit test suite should cover.",
+  "promptSha256": "a737db738bd4e37881d1737f8dc51cae0295eff9ece6551d39826ce8ed43a690",
+  "promptTokens": 241,
+  "provenance": {
+    "benchmarkMode": "remote",
+    "cli": "localmaxxing-go",
+    "createdAt": "2026-12-23T23:35:10Z",
+    "metricSource": "remote_endpoint",
+    "timingSource": "client_observed_http",
+    "ttftSource": "stream_first_token"
+  },
+  "quantization": "FITQ2-4bpw",
+  "sampleStats": {
+    "tokSOut": {
+      "count": 3,
+      "max": 226.1,
+      "mean": 225.53,
+      "min": 225,
+      "p50": 225.5,
+      "stddev": 0.55
+    },
+    "tokSTotal": {
+      "count": 3,
+      "max": 257.8,
+      "mean": 257.17,
+      "min": 256.3,
+      "p50": 257.4,
+      "stddev": 0.78
+    },
+    "ttftMs": {
+      "count": 3,
+      "max": 105.18,
+      "mean": 104.56,
+      "min": 103.6,
+      "p50": 104.89,
+      "stddev": 0.84
+    }
+  },
+  "samples": [
+    {
+      "iteration": 1,
+      "outputTokens": 1536,
+      "promptTokens": 240,
+      "request": 1,
+      "tokSOut": 225,
+      "tokSPrefill": 2281.8,
+      "ttftMs": 105.18
+    },
+    {
+      "iteration": 2,
+      "outputTokens": 1536,
+      "promptTokens": 241,
+      "request": 1,
+      "tokSOut": 226.1,
+      "tokSPrefill": 2326.3,
+      "ttftMs": 103.6
+    },
+    {
+      "iteration": 3,
+      "outputTokens": 1536,
+      "promptTokens": 243,
+      "request": 1,
+      "tokSOut": 225.5,
+      "tokSPrefill": 2316.7,
+      "ttftMs": 104.89
+    }
+  ],
+  "submissionId": "cmy0rwcgx00dfmj01n8pw2hrt",
+  "submissionStatus": "approved",
+  "submittedAt": "2026-12-23T23:37:48.321Z",
+  "timingSource": "client_observed_http",
+  "tokSOut": 225.5,
+  "tokSOutSource": "inter_token",
+  "tokSPrefill": 2316.7,
+  "tokSPrefillSource": "estimated_from_ttft",
+  "tokSTotal": 257.4,
+  "tokenSources": {
+    "output": "endpoint_usage",
+    "prompt": "endpoint_usage"
+  },
+  "ttftMs": 104.89,
+  "ttftSource": "stream_first_token"
+}

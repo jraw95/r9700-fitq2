@@ -33,6 +33,18 @@ Measured on `mint-k12` (AMD Radeon AI PRO R9700 32 GB, ECC-on measured roof `551
 - **Numerical accuracy vs exact FP16 (`A16`) reference:** `128/128` bit-exact DFlash2 greedy parity (`exact_match=True`), `96/96` exact parity past `2,990` tokens (`>2,051` QSA threshold), verify KL **`0.00014` median** (`100%` top-1), and decode KL `0.00653` (`93.75%` top-1 at `A16_MIN_BITS=4`).
 - **Full numbers, hardware floor derivation, and profiling breakdown:** [docs/qwen4-fitq2-benchmarks.md](docs/qwen4-fitq2-benchmarks.md).
 
+## Verified LocalMaxxing Benchmarks (`lmx v0.1.69`, `1,536` Output Tokens, `temp=0`)
+
+Official remote OpenAI SSE runs (`batchSize=1`, `concurrency=1`, `warmup=1`, `iterations=3`, `32K` context, `0` A16 fallbacks across `46.15M` Int8 dispatches, `4,916` `DraftHipGraphCache` hits, 100% lossless exact greedy verification). Prior RedShift and EXL3-HIP receipts were recorded with ECC on.
+
+| Canonical Prompt | Thinking | FitQ 2.0 4bpw Stage F (ECC-off) | RedShift 6bpw + FLy (ECC-on) | EXL3-HIP 3bpw + MTP (ECC-on) | Prefill / TTFT | Peak VRAM | LocalMaxxing Verified ID |
+|---|---|---:|---:|---:|---:|---:|---|
+| `code-v1` | **high (on)** | **213.7 tok/s** | 173.0 tok/s (+23.5%) | 164.1 tok/s (+30.2%) | 2,255 tok/s / 104.4 ms | **22.72 GB** | `cmy0rwbx200d9mj01p18klz72` |
+| `reasoning-v1` | **high (on)** | **183.9 tok/s** | 140.9 tok/s (+30.5%) | 139.3 tok/s (+32.0%) | 1,796 tok/s / 168.7 ms | **22.72 GB** | `cmy0rwc7100dcmj01gqrvkmor` |
+| `code-v1` | off | **225.5 tok/s** | 224.2 tok/s (+0.6%) | 175.9 tok/s (+28.2%) | 2,317 tok/s / 104.9 ms | **22.72 GB** | `cmy0rwcgx00dfmj01n8pw2hrt` |
+
+Clean payloads and server dry-run receipts live in [`receipts/localmaxxing-fitq2-stage-f-20261224/`](receipts/localmaxxing-fitq2-stage-f-20261224/), produced with [`scripts/lmx_exl3_server.py`](scripts/lmx_exl3_server.py) and [`scripts/run_localmaxxing_stage_f.py`](scripts/run_localmaxxing_stage_f.py).
+
 ## Project Roadmap & Checklist
 
 ### Completed Milestones
@@ -44,10 +56,10 @@ Measured on `mint-k12` (AMD Radeon AI PRO R9700 32 GB, ECC-on measured roof `551
 - [x] **Stage D — Zero-Sync Fused MoE Decode/Prefill & `Fitq2GemvPlan`:** Added device-routed MoE kernels with fused shared-expert dual-rotation + sigmoid gate, 64-CU `Fitq2GemvPlan`, fused GDN `gdn_ba_gemv`, and 4-way fused QSA attention — reaching `81.4 tok/s` decode and `7,081 tok/s` prefill ([ExLlamaV3 PR #4](https://github.com/jraw95/exllamav3/pull/4)).
 - [x] **Stage E — DFlash2 Speculative Verify & Batched Decode Breakthrough:** Added GPU expert-grouped verify WMMA (`M=2..16`), `LinearFITQ2.reconstruct_columns` for Int8 `SparseHead`, native `gfx12` FP16 WMMA `GatedResidual` and skinny-M GEMM, zero-copy GDN verify, and fast `PLELayer` `save_history` — passing **365/365 tests**, **17/17 Int8 + 6/6 FP16 WMMA ISA gates** (0 spills), and reaching **353.2 tok/s** single-stream and **919.9 tok/s** `bsz=16` ([ExLlamaV3 PR #5](https://github.com/jraw95/exllamav3/pull/5), [r9700-fitq2 PR #2](https://github.com/jraw95/r9700-fitq2/pull/2)).
 
-- [x] **Stage F — ECC-Off (`628.7 GB/s`), Single-Launch `GatedResidual`, Fused `GatedDeltaNet`, & Safe Draft HIP Graph:** Fused 81 `GatedResidual` calls (`243 -> 81` launches, `-28.4%` at `seqlen=1`) and 30 `GatedDeltaNet` layers (`270 -> 180` launches, `silu`+`sigmoid` gates), added batched greedy readback, event-overlapped DFlash2 tap projection, `MoeScratch` epoch, batched `PLELayer`, and opt-in `DraftHipGraphCache` (`EXL3_ROCM_DRAFT_GRAPH=1`) — passing **628/628 tests**, hitting **`101.25 tok/s`** no-draft, **`396.37 tok/s`** `copy_edit`, **`261.74 tok/s`** `code_nothink`, **`211.60 tok/s`** `code_think` (`17.76 ms/rd`), **`1,104.2 tok/s`** `bsz=16`, and **`7,830 tok/s`** prefill ([ExLlamaV3 PR #6](https://github.com/jraw95/exllamav3/pull/6)).
+- [x] **Stage F — ECC-Off (`628.7 GB/s`), Single-Launch `GatedResidual`, Fused `GatedDeltaNet`, & Safe Draft HIP Graph:** Fused 81 `GatedResidual` calls (`243 -> 81` launches, `-28.4%` at `seqlen=1`) and 30 `GatedDeltaNet` layers (`270 -> 180` launches, `silu`+`sigmoid` gates), added batched greedy readback, event-overlapped DFlash2 tap projection, `MoeScratch` epoch, batched `PLELayer`, and opt-in `DraftHipGraphCache` (`EXL3_ROCM_DRAFT_GRAPH=1`) — merged in [ExLlamaV3 PR #6](https://github.com/jraw95/exllamav3/pull/6) (`fitq2/stage-c-qwen4` `c37c3623`), passing **628/628 tests**, hitting **`101.25 tok/s`** no-draft, **`396.37 tok/s`** `copy_edit`, **`213.7 / 183.9 / 225.5 tok/s`** Verified LocalMaxxing runs, **`1,104.2 tok/s`** `bsz=16`, and **`7,830 tok/s`** prefill.
 
 ### Up Next
-- [ ] **Merge Stage F & Consolidate Stack:** Review and merge [ExLlamaV3 PR #6](https://github.com/jraw95/exllamav3/pull/6) and consolidate the FitQ 2.0 branch stack onto `jraw95/exllamav3` `dev`.
+- [ ] **Codebase Cleanup & Consolidation onto `dev`:** Run a full zero-regression cleanup pass across the FitQ 2.0 stack and consolidate `fitq2/stage-c-qwen4` onto `jraw95/exllamav3` `dev`.
 - [ ] **Quantized DFlash2 Drafter:** Quantize the 790 MB FP16 5-layer DFlash2 draft model to Int8/FitQ2 to cut draft forward latency from `~1.7 ms` toward `~0.8 ms/rd`.
 - [ ] **Expand Model & Bitrate Coverage:** Benchmark dense `Muse-Glimmer-1.5-30B-FITQ2-K6` alongside lower-bitrate Qwen4 checkpoints (`3bpw`, `K3.5`, `1.5bpw`).
 - [ ] **ROCm Wave32 FitQ 2.0 Encoder:** Port the FitQ 2.0 trellis encoder to ROCm Wave32 to quantize large models (such as NemoChonk-Nano-95B) directly on the R9700.
@@ -84,8 +96,10 @@ python3 scripts/check_int8_wmma.py path/to/exllamav3_ext*.so \
 - [`docs/qwen4-fitq2-benchmarks.md`](docs/qwen4-fitq2-benchmarks.md) — Complete Stage C → D → E benchmark tables, verify KL vs exact `A16`, hardware floor math, and ISA gate output.
 - [`docs/phase1-audit-and-plan.md`](docs/phase1-audit-and-plan.md) — FitQ 2.0 format audit, codebook specification, and staged implementation roadmap.
 - [`scripts/check_int8_wmma.py`](scripts/check_int8_wmma.py) — Disassembly gate checking `v_wmma_i32_16x16x16_iu8` emission and zero VGPR scratch spills on `gfx1201`.
+- [`scripts/lmx_exl3_server.py`](scripts/lmx_exl3_server.py) & [`scripts/run_localmaxxing_stage_f.py`](scripts/run_localmaxxing_stage_f.py) — Minimal OpenAI SSE server and LocalMaxxing verification harness for Stage F FitQ 2.0 + DFlash2.
+- [`receipts/localmaxxing-fitq2-stage-f-20261224/`](receipts/localmaxxing-fitq2-stage-f-20261224/) — Verified LocalMaxxing JSON payloads and server dry-run outputs.
 - [`HANDOVER.md`](HANDOVER.md) — Current project status, open PRs, and next steps.
-- [`jraw95/exllamav3`](https://github.com/jraw95/exllamav3) — ExLlamaV3 fork containing the FitQ 2.0 decoder, `gfx1201` Int8 WMMA kernels, and Stage E DFlash2 verify stack ([PR #5](https://github.com/jraw95/exllamav3/pull/5)).
+- [`jraw95/exllamav3`](https://github.com/jraw95/exllamav3) — ExLlamaV3 fork containing the complete merged Stage A–F FitQ 2.0 + `gfx1201` Int8 WMMA stack on branch [`fitq2/stage-c-qwen4`](https://github.com/jraw95/exllamav3/tree/fitq2/stage-c-qwen4) ([PR #6](https://github.com/jraw95/exllamav3/pull/6)).
 
 ## FAQ
 

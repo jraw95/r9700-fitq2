@@ -1,0 +1,91 @@
+{
+  "modelFile": {
+    "file": null,
+    "status": "not_checked"
+  },
+  "parsed": {
+    "backend": "rocm",
+    "batchSize": 1,
+    "contextLength": 32768,
+    "engineBuild": "jraw95/exllamav3 (3bd216cc) ROCm gfx1201 native FitQ 2.0 Int8 WMMA + fused GatedResidual + fused GDN + DFlash2 DraftHipGraphCache",
+    "engineCommit": "3bd216cc",
+    "engineFlags": {
+      "commandSnippet": "EXL3_EXPANDABLE_SEGMENTS=0 EXL3_GRAPHS=0 EXL3_FITQ2_STRICT_INT8=1 EXL3_FITQ2_A16_MIN_BITS=5 EXL3_GR_ROCM_FUSED=1 EXL3_GDN_ROCM_FUSED=1 EXL3_ROCM_DRAFT_GRAPH=1 python3 lmx_exl3_server.py --model wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw --draft incoai/Qwen4-35B-A3B-DFlash2 --max-cache 32768 --num-draft-tokens 7 --sparse-head 8192",
+      "concurrency": 1,
+      "extraFlags": "thinking=on, strict_int8=1, a16_min_bits=5, gr_fused=1, gdn_fused=1, draft_graph=1, sparse_draft_head=8192, ecc=off",
+      "flashAttn": true,
+      "kvCacheDtype": "fp16",
+      "specAcceptanceRate": 0.4245,
+      "specAcceptedTokens": 1149,
+      "specDecoding": true,
+      "specDraftModel": "incoai/Qwen4-35B-A3B-DFlash2",
+      "specDraftTokens": 2707,
+      "specMeanAcceptedLength": 3.969,
+      "specMethod": "DFlash2",
+      "specNumTokens": 7
+    },
+    "engineName": "exllamav3",
+    "engineRepository": "https://github.com/jraw95/exllamav3",
+    "engineTimingsRaw": {
+      "timings": {
+        "cache_n": 0,
+        "draft_n": 2639,
+        "draft_n_accepted": 1159,
+        "predicted_ms": 6912.314,
+        "predicted_n": 1536,
+        "predicted_per_second": 222.067,
+        "prompt_ms": 102.428,
+        "prompt_n": 234,
+        "prompt_per_second": 2284.543
+      },
+      "usage": {
+        "completion_tokens": 1536,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1536
+        },
+        "prompt_tokens": 234,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 1770
+      }
+    },
+    "engineVersion": "1.7.5+fitq2.stage-f",
+    "hardware": {
+      "cpu": "AMD Ryzen 7 H 255",
+      "gpuCount": 1,
+      "gpuName": "AMD Radeon AI PRO R9700",
+      "hwClass": "DISCRETE_GPU",
+      "os": "Linux Mint 22.3",
+      "ramGb": 32,
+      "vramGb": 32
+    },
+    "hfId": "Qwen/Qwen4-35B-A3B",
+    "modelRevision": "main",
+    "notes": "Quantized checkpoint: wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw. Measured 2026-12-24 on 1x AMD Radeon AI PRO R9700 32 GB (gfx1201, ECC off, 31.86 GiB VRAM, 628.7 GB/s measured read roof). jraw95/exllamav3 Stage F (3bd216cc) native FitQ 2.0 Int8 WMMA (strict_int8=1, a16_min_bits=5, 0 A16 fallbacks), fused GatedResidual, fused GDN, incoai DFlash2 k=7 + sparse_draft_head=8192 + 5-layer DraftHipGraphCache. Canonical code-v1, thinking=on, batchSize=1, temp=0, max_tokens=1536, warmup=1, iters=3. Peak VRAM 21.16 GiB (22.72 GB). Zero swap, zero GPU faults.",
+    "outputSample": "Thinking Process:\n\n1.  **An the Request:**\n    *   **Tool Name:** `logtally`\n    *   **Language:** Python (Standard library only).\n    *   **Input:** Newline-delimited JSON (NDJSON) from stdin.\n    *   **Fields:** `ts` (ISO-8601), `level` (DEBUG, INFO, WARN, ERROR), `service` (string), `latency_ms` (optional number).\n    *   **Output:** Per service: count by level, p50, p95 of `latency_ms`.\n    *   **Error Handling:** Count malformed lines, report at the end, never crash.\n    *   **CLI Flag:** `--since \u003cISO timestamp\u003e` to drop earlier records.\n    *   **Post-code explanation:** 2-3 sentences on percentile computation and rationale.\n    *   **Post-code list:** 3 edge cases for unit testing.\n\n2.  **Design the Python Script (`logtally`):**\n    *   *Imports:* `sys`, `json`, `argparse`, `datetime`, `statistics` (maybe, but manual percentile is safer for exact definitions, or `statistics.quantiles`). Let's use `statistics.quantiles` or a simple interpolation method. Actually, standard `statistics.quantiles(data, n=20)` gives deciles, but for p50 and p95, `statistics.quantiles(data, n=100, method='inclusive')` might be easier, or just write a small helper. Let's write a simple helper to be explicit and avoid version differences (e.g., `method` argument was added in Python 3.8).\n    *   *Argument Parsing:* `argparse.ArgumentParser`. Add `--since` argument.\n    *   *Data Structures:*\n        *   `services = {}` -\u003e `{ \"service_name\": { \"DEBUG\": 0, \"INFO\": 0, \"WARN\": 0, \"ERROR\": 0, \"latencies\": [] } }`\n        *   `malformed_count = 0`\n    *   *Processing Loop:*\n        *   Iterate over `sys.stdin`.\n        *   Strip whitespace. Skip empty lines (or count as malformed? Usually skip empty lines).\n        *   `json.loads(line)`. Catch `json.JSONDecodeError`.\n        *   Validate fields: `ts`, `level`, `service`. Catch `KeyError`, `TypeError`.\n        *   Parse `ts` using `datetime.fromisoformat`. Catch `ValueError`.\n        *   C\n…\na number.\n    *   *Output:*\n        *   Iterate over `services`.\n        *   Print counts.\n        *   Calculate p50 and p95 from `latencies` list.\n        *   Print malformed count.\n\n3.  **Refining Percentile Calculation:**\n    *   Nearest-rank method is common and simple: `index = ceil(P/100 * N) - 1`.\n    *   Let's use the standard linear interpolation method (like numpy's default) or nearest-rank. Nearest-rank is easiest to explain.\n    *   Wait, `statistics.quantiles(data, n=20, method='inclusive')` gives 5, 10, 15... p95 is the 19th element. p50 is the 10th.\n    *   Let's just implement a simple `percentile(data, p)` function.\n    ```python\n    def get_percentile(data, p):\n        if not data:\n            return None\n        data = sorted(data)\n        k = (len(data) - 1) * (p / 100.0)\n        f = int(k)\n        c = f + 1 if f + 1 \u003c len(data) else f\n        d = k - f\n        return data[f] + d * (data[c] - data[f])\n    ```\n    \n…\nine)\n                ts_str = record[\"ts\"]\n                level = record[\"level\"]\n                service = record[\"service\"]\n                \n                # Basic validation\n                if level not in (\"DEBUG\", \"INFO\", \"WARN\", \"ERROR\"):\n                    raise ValueError(\"Invalid level\")\n                \n                ts_dt = datetime.fromisoformat(ts_str)\n                \n                if since_dt:\n                    # Handle potential timezone mismatch by assuming naive if both are naive\n                    # For simplicity, we just compare them directly.\n                    if ts_dt.tzinfo is not None and since_dt.tzinfo is None:\n                        ts_dt = ts_dt.replace(tzinfo=None)\n                    elif ts_dt.tzinfo is None and since_dt.tzinfo is not None:\n                        since_dt = since_dt.replace(tzinfo=None) # wait, modifying since_dt in loop is bad.\n                        # Better: just let it crash and count as malformed? No, requirement says",
+    "outputSha256": "4126e7c12c9864f497d8571583a145b7f92e567d17c7798e79aabd4a2dd13407",
+    "outputTokens": 1536,
+    "peakVramGb": 22.7194,
+    "prefillTokens": 0,
+    "promptSample": "[LocalMaxxing cache-bust nonce: 86abb92ac6f0c88fe2fef8df339dda04]\nImplement a small command-line tool in Python called `logtally`.\n\nRequirements:\n- It reads newline-delimited JSON log records from stdin. Each record has `ts` (ISO-8601 string), `level` (one of DEBUG, INFO, WARN, ERROR), `service` (string), and optional `latency_ms` (number).\n- It prints, per service, the count of records by level and the p50 and p95 of `latency_ms` (ignore records without latency).\n- Malformed lines must be counted and reported at the end, never crash the program.\n- Support a `--since \u003cISO timestamp\u003e` flag that drops earlier records.\n- Use only the standard library.\n\nAfter the code, explain in two or three sentences how you computed percentiles and why you chose that method, then list three edge cases a unit test suite should cover.",
+    "promptSha256": "a737db738bd4e37881d1737f8dc51cae0295eff9ece6551d39826ce8ed43a690",
+    "promptTokens": 240,
+    "quantization": "FITQ2-4bpw",
+    "submittedWith": "lmx v0.1.69 speed-test dry-run",
+    "tokSOut": 213.7,
+    "tokSPrefill": 2255.1,
+    "tokSTotal": 243.7,
+    "ttftMs": 104.41
+  },
+  "valid": true,
+  "verification": {
+    "canonicalPrompt": {
+      "id": "code-v1",
+      "title": "Code generation"
+    },
+    "issues": [],
+    "verified": true
+  }
+}
+

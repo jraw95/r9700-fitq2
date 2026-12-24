@@ -1,0 +1,91 @@
+{
+  "modelFile": {
+    "file": null,
+    "status": "not_checked"
+  },
+  "parsed": {
+    "backend": "rocm",
+    "batchSize": 1,
+    "contextLength": 32768,
+    "engineBuild": "jraw95/exllamav3 (3bd216cc) ROCm gfx1201 native FitQ 2.0 Int8 WMMA + fused GatedResidual + fused GDN + DFlash2 DraftHipGraphCache",
+    "engineCommit": "3bd216cc",
+    "engineFlags": {
+      "commandSnippet": "EXL3_EXPANDABLE_SEGMENTS=0 EXL3_GRAPHS=0 EXL3_FITQ2_STRICT_INT8=1 EXL3_FITQ2_A16_MIN_BITS=5 EXL3_GR_ROCM_FUSED=1 EXL3_GDN_ROCM_FUSED=1 EXL3_ROCM_DRAFT_GRAPH=1 python3 lmx_exl3_server.py --model wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw --draft incoai/Qwen4-35B-A3B-DFlash2 --max-cache 32768 --num-draft-tokens 7 --sparse-head 8192",
+      "concurrency": 1,
+      "extraFlags": "thinking=on, strict_int8=1, a16_min_bits=5, gr_fused=1, gdn_fused=1, draft_graph=1, sparse_draft_head=8192, ecc=off",
+      "flashAttn": true,
+      "kvCacheDtype": "fp16",
+      "specAcceptanceRate": 0.3584,
+      "specAcceptedTokens": 1098,
+      "specDecoding": true,
+      "specDraftModel": "incoai/Qwen4-35B-A3B-DFlash2",
+      "specDraftTokens": 3064,
+      "specMeanAcceptedLength": 3.507,
+      "specMethod": "DFlash2",
+      "specNumTokens": 7
+    },
+    "engineName": "exllamav3",
+    "engineRepository": "https://github.com/jraw95/exllamav3",
+    "engineTimingsRaw": {
+      "timings": {
+        "cache_n": 0,
+        "draft_n": 3220,
+        "draft_n_accepted": 1076,
+        "predicted_ms": 8485.907,
+        "predicted_n": 1536,
+        "predicted_per_second": 180.888,
+        "prompt_ms": 164.957,
+        "prompt_n": 303,
+        "prompt_per_second": 1836.847
+      },
+      "usage": {
+        "completion_tokens": 1536,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1536
+        },
+        "prompt_tokens": 303,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 1839
+      }
+    },
+    "engineVersion": "1.7.5+fitq2.stage-f",
+    "hardware": {
+      "cpu": "AMD Ryzen 7 H 255",
+      "gpuCount": 1,
+      "gpuName": "AMD Radeon AI PRO R9700",
+      "hwClass": "DISCRETE_GPU",
+      "os": "Linux Mint 22.3",
+      "ramGb": 32,
+      "vramGb": 32
+    },
+    "hfId": "Qwen/Qwen4-35B-A3B",
+    "modelRevision": "main",
+    "notes": "Quantized checkpoint: wrldsuksgo2mars/Qwen4-35B-A3B-FITQ2-4bpw. Measured 2026-12-24 on 1x AMD Radeon AI PRO R9700 32 GB (gfx1201, ECC off, 31.86 GiB VRAM, 628.7 GB/s measured read roof). jraw95/exllamav3 Stage F (3bd216cc) native FitQ 2.0 Int8 WMMA (strict_int8=1, a16_min_bits=5, 0 A16 fallbacks), fused GatedResidual, fused GDN, incoai DFlash2 k=7 + sparse_draft_head=8192 + 5-layer DraftHipGraphCache. Canonical reasoning-v1, thinking=on, batchSize=1, temp=0, max_tokens=1536, warmup=1, iters=3. Peak VRAM 21.16 GiB (22.72 GB). Zero swap, zero GPU faults.",
+    "outputSample": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   **User:** Small robotics club planning a weekend build.\n    *   **Task:** Answer four specific questions/parts in order with clear headings, showing reasoning.\n    *   **Part 1:** Math problem. 7 members, $412 budget. Costs: motor driver ($18.50), microcontroller ($23.75) per member (7 of each), shared 3D-printer spool ($27.90). Remainder split evenly on batteries ($6.35 each). Find total batteries and leftover money.\n    *   **Part 2:** Physics/Engineering problem. Wheel size: torque vs. speed. Alice says larger wheel = more torque; Ben says larger wheel = more speed. Explain who is right, tradeoffs, and gear ratio impact.\n    *   **Part 3:** Procedure. 6-9 steps for safely testing a new motor circuit for the first time, including pre-power checks. Plain English.\n    *   **Part 4:** Creative feature. One unusual feature for a club project, two concrete risks, and mitigations for each.\n    *   **Constraint:** \"LocalMaxxing cache-bust nonce: a8d3dc032fae5c4dc050559ff59c3a7\" (Just a nonce, ignore in output but acknowledge internally if needed, no action required).\n\n2.  **Drafting Part 1: Math Problem**\n    *   *Initial State:* Budget = $412.00, Members = 7.\n    *   *Costs per member:* Motor driver = $18.50, Microcontroller = $23.75.\n    *   *Total per member:* $18.50 + $23.75 = $42.25.\n    *   *Total for 7 members:* 7 * $42.25 = $295.75.\n    *   *Shared cost:* 3D-printer spool = $27.90.\n    *   *Total spent so far:* $295.75 + $27.90 = $323.65.\n    *   *Remaining budget:* $412.00 - $323.65 = $88.35.\n    *   *Battery cost:* $6.35 each.\n    *   *Number of batteries:* $88.35 / $6.35. Let's calculate: 88.35 / 6.35 = 13.913...\n    *   Let's do exact math: 13 * 6.35 = 82.55.\n    *   14 * 6.35 = 88.90 (too much).\n    *   So, 13 batteries can be bought.\n    *   *Cost of 13 batteries:* 13 * 6.35 = $82.55.\n    *   *Money left over:* $88.35 - $82.55 = $5.80.\n    *   *Check:* \n…\nPart 2: Wheel Size, Torque, Speed**\n    *   *Core physics:* Torque at the ground = Force * radius. For a given torque applied *to the wheel axle*, a larger wheel radius means *less* force at the ground (F = T/r). Wait, the prompt says \"Alice says a larger wheel gives more torque at the ground; Ben says it gives more speed.\"\n    *   Let's clarify definitions.\n        *   If the motor provides a constant torque to the axle: Larger wheel = less tractive force at the ground. (Less torque at the ground, effectively).\n        *   If the motor provides a constant force at the ground (unlikely, but let's stick to motor torque): Larger wheel = less acceleration.\n        *   Speed: For a given motor RPM, a larger wheel covers more distance per revolution, so it gives higher linear speed. Ben is right about speed.\n        *   Wait, what if the motor is stalled? Torque is torque.\n        *   Let's address Alice: Alice is wrong (usually). A large\n…\ncurrent limits on the power supply (if using a bench supply) or ensure fully charged batteries are ready with fuses.\n    *   Step 5: Initial power-up (turn on power without sending a signal to the motor, check for smoke/magic smoke, verify logic voltages).\n    *   Step 6: Low-speed signal test (send a very low PWM/signal to the motor, observe behavior).\n    *   Step 7: Gradual increase (slowly increase the signal, listening for unusual noises and checking wire heat).\n    *   Step 8: Power down and re-check (turn off, feel components for overheating, check connections).\n    *   Let's refine to exactly 6-9 steps.\n        1. **Visual Inspection:** Check all wiring for correct polarity, secure connections, and ensure there are no exposed wires or obvious shorts.\n        2. **Multimeter Check:** Use a multimeter to verify there is no short circuit between the main power and ground before connecting the power source.\n        3. **Secure the Robot:** Prop the robot up on a stand so the wheels",
+    "outputSha256": "3dcb3fce98d44f98e1358bf3b298ab7194be46adfd35d1c6c236a62694152c07",
+    "outputTokens": 1536,
+    "peakVramGb": 22.7217,
+    "prefillTokens": 0,
+    "promptSample": "[LocalMaxxing cache-bust nonce: a8d3dc032fae5c4dc050a559ff59c3a7]\nYou are helping a small robotics club plan a weekend build. Work through each part carefully and show your reasoning.\n\n1. The club has 7 members and a budget of 412 dollars. A motor driver costs 18.50, a microcontroller 23.75, and each member wants one of each plus a shared 3D-printer spool at 27.90. After buying everything, they split the remainder evenly on batteries priced at 6.35 each. How many batteries can they buy in total, and how much money is left over?\n\n2. Two members disagree about wheel size. Alice says a larger wheel gives more torque at the ground; Ben says it gives more speed. Explain who is right, what tradeoff is actually involved, and how gear ratio changes the answer.\n\n3. Write a short, plain-English procedure (six to nine steps) for safely testing a new motor circuit for the first time, including what to check before applying power.\n\n4. Finally, propose one creative feature for the robot that would be unusual for a club project, and give two concrete risks with how you would mitigate each.\n\nAnswer all four parts in order with clear headings.",
+    "promptSha256": "9000edaadb16fc77ab78b39917245a03d4d7585c3ba770cb045a47a0e0683445",
+    "promptTokens": 303,
+    "quantization": "FITQ2-4bpw",
+    "submittedWith": "lmx v0.1.69 speed-test dry-run",
+    "tokSOut": 183.9,
+    "tokSPrefill": 1796.1,
+    "tokSTotal": 212.5,
+    "ttftMs": 168.7
+  },
+  "valid": true,
+  "verification": {
+    "canonicalPrompt": {
+      "id": "reasoning-v1",
+      "title": "Mixed reasoning"
+    },
+    "issues": [],
+    "verified": true
+  }
+}
+
